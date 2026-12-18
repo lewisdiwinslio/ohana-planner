@@ -63,6 +63,8 @@ i.p{background:var(--green)}i.d{background:var(--coral)}i.a{background:var(--sub
 main.withfab{padding-bottom:84px}
 .picks{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}.picks button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;font:inherit;cursor:pointer}.picks button b{font-weight:600}
 details.fold{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 14px 8px}details.fold>summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:var(--ink)}
+.donefold>summary{list-style:none}.donefold>summary::-webkit-details-marker{display:none}.donefold[open]>summary{border-bottom:1px solid var(--line)}
+details>summary{user-select:none;-webkit-tap-highlight-color:transparent}
 .foldrow{color:var(--sub);font-size:14px;justify-content:center;width:100%;background:none;border:0;font:inherit;cursor:pointer}
 .kv{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-of-type{border-bottom:0}.kv span:first-child{color:var(--sub);min-width:84px}.kv span:last-child{flex:1;white-space:pre-wrap}
 .avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
@@ -84,9 +86,13 @@ button.primary,.quick button,.btn{background:var(--green);color:#fff;border:0;bo
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{flex:1;border:0;border-top:2px solid transparent;background:none;color:var(--sub);font:inherit;font-size:13px;font-weight:600;padding:16px 0 15px;cursor:pointer}
 nav button.on{color:var(--green);border-top-color:var(--green)}
-#sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+#sheet,.sheetghost{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
-#form{background:var(--bg);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+@keyframes fadeIn{from{opacity:0}}@keyframes slideUp{from{transform:translateY(100%)}}
+#sheet:not([hidden]){animation:fadeIn .2s ease-out}#sheet:not([hidden])>#form{animation:slideUp .3s cubic-bezier(.2,.8,.2,1)}
+.sheetghost{pointer-events:none}
+@media (prefers-reduced-motion: reduce){#sheet:not([hidden]),#sheet:not([hidden])>#form{animation:none}}
+#form,.sheetghost>form{background:var(--bg);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 #form h2{margin:0 0 12px;color:var(--ink);font-size:18px}
 .field{display:block;margin:0 0 10px}.field>span{display:block;font-size:13px;color:var(--sub);margin:0 0 4px}
 .field[hidden]{display:none}
@@ -333,7 +339,7 @@ function dogRows(d,only){let ins=instances(d);if(only)ins=ins.filter(i=>only(i.t
     ${who==='Either'||who===t.for?'':`<span class="who ${/Sitter|Nobody/.test(who)?'sitter':''}">${esc(who)}</span>`}</label>`};
   const open=ins.filter(i=>!get(i.lid)),done=ins.filter(i=>get(i.lid));
   let h=open.length?open.map(row).join(''):'<p class="empty" style="padding:6px 8px">All done.</p>';
-  if(done.length)h+=showDoneRt?done.map(row).join('')+`<button class="row foldrow" data-action="doneRt">Hide done</button>`:`<button class="row foldrow" data-action="doneRt">${done.length} done · Show</button>`;
+  if(done.length)h+=`<details class="donefold" data-fold="done" ${showDoneRt?'open':''}><summary class="row foldrow">${done.length} done</summary><div>${done.map(row).join('')}</div></details>`;
   return h}
 const fmtClock=s=>{const[h,m]=s.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
 
@@ -433,7 +439,7 @@ function vPets(){const rs=routines(),d=today();
   if(ins.length)h+=`<h2>Today, ${done} of ${ins.length} done</h2><div class="list">${dogRows(d,t=>isDog(t.for))}</div>`;
   h+=section('Nani & Chully'.replace('Nani & Chully',DOGS.join(' & ')),DOGS.map(n=>{const late=all('vax').some(x=>x.dog===n&&x.due&&daysTo(x.due)<0);return `<button class="row" data-action="openDog" data-v="${n}">${PET_PHOTO[n]?`<img class="avatar" src="${PET_PHOTO[n]}-sq.jpg" alt="">`:''}<span class="grow"><b>${esc(n)}</b><span class="sub" style="${late?'color:var(--coral)':''}">${esc(petSummary(n))}</span></span><span class="sub">›</span></button>`}).join(''));
   const dr=rs.filter(t=>isDog(t.for));
-  h+=showDogRt?`<h2>All dog routines</h2>`+routineGroups(rs,['Both dogs',...DOGS],'Both dogs')+`<button class="link" data-action="dogRt">Done editing</button>`:`<button class="card tap" data-action="dogRt"><b>Edit routines</b><span class="sub">${dr.length?esc(dr.map(t=>t.title).join(', ')):'Add walks, meals, meds and grooming'}</span></button>`;
+  h+=`<details class="fold" data-fold="dogrt" ${showDogRt?'open':''}><summary>Routines (${dr.length})</summary><div><span class="sub" style="margin:0 0 6px">${dr.length?esc(dr.map(t=>t.title).join(', ')):'Add walks, meals, meds and grooming'}</span>${routineGroups(rs,['Both dogs',...DOGS],'Both dogs')}</div></details>`;
   const hist=careHistory();if(hist)h+=`<details class="fold"><summary>Let out & fed history</summary>${hist.replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
   h+=`<details class="fold"><summary>Past week</summary>${pastWeek(t=>isDog(t.for)).replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
   return h}
@@ -486,10 +492,9 @@ function vAway(){const d0=today(),sel=calSel||d0;
     days+=`<h2>${i===0?'Today':i===1?'Tomorrow':fmt(d)}</h2><div class="list">`+
       aw.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')+
       ps.map(a=>planRow(a,d)).join('')+`</div>`}
-  h+=`<details class="fold" ${showWeeks?'open':''} data-fold="weeks"><summary>Next two weeks</summary>${days||'<p class="empty">Nothing planned.</p>'}</details>`;
+  h+=`<details class="fold" ${showWeeks?'open':''} data-fold="weeks"><summary>Next two weeks</summary><div>${days||'<p class="empty">Nothing planned.</p>'}</div></details>`;
   const rep=all('activity').filter(a=>a.repeat&&a.repeat!=='Once'&&(!a.until||a.until>=d0));
-  if(rep.length&&!showRep)h+=`<button class="card tap" data-action="repPlans" style="margin-top:18px"><b>Repeating plans (${rep.length})</b><span class="sub">${esc(rep.map(a=>a.title).join(', '))}</span></button>`;
-  if(rep.length&&showRep)h+=`<button class="link" data-action="repPlans">Hide repeating plans</button>`+section('Repeating plans',rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join(''));
+  if(rep.length)h+=`<details class="fold" data-fold="rep" ${showRep?'open':''}><summary>Repeating plans (${rep.length})</summary><div class="list" style="margin-top:6px">${rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join('')}</div></details>`;
   return h}
 
 let showWeeks=false,showDoneRt=false,petSel='Nani',homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
@@ -611,13 +616,17 @@ function render(){
 /* ---------- forms ---------- */
 const sheet=document.getElementById('sheet'),form=document.getElementById('form');
 let formHist=false,ownBack=0;
-function closeForm(fromPop){if(sheet.hidden)return;sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+function closeForm(fromPop){if(sheet.hidden)return;
+  if(!calm.matches){const g=sheet.cloneNode(true);g.removeAttribute('id');g.className='sheetghost';const gf=g.querySelector('form');if(gf){gf.removeAttribute('id');gf.scrollTop=form.scrollTop}document.body.appendChild(g);
+    g.animate({opacity:[1,0]},{duration:220,easing:'ease-in'});const an=(gf||g).animate({transform:['none','translateY(100%)']},{duration:220,easing:'cubic-bezier(.4,0,1,1)'});an.onfinish=()=>g.remove()}
+  sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
 // Calendar, Settings and Search open over the tab you came from; the phone's back button returns to it.
 const OVERLAY=['away','settings','search','pet'];let ovHist=false,baseTab='today';
 function goTab(t){if(!TITLES[t])return;const toO=OVERLAY.includes(t);
   if(toO&&!ovHist){if(!OVERLAY.includes(tab))baseTab=tab;history.pushState({ov:1},'');ovHist=true}
   else if(!toO&&ovHist){ovHist=false;ownBack++;history.back()}
-  tab=t;closeForm();render();scrollTo(0,0)}
+  tab=t;closeForm();render();scrollTo(0,0);if(!calm.matches)main.animate({opacity:[0,1]},{duration:160,easing:'ease-out'})}
 addEventListener('popstate',()=>{if(ownBack>0){ownBack--;return}if(!sheet.hidden){formHist=false;closeForm(true);return}if(ovHist&&OVERLAY.includes(tab)){ovHist=false;tab=baseTab;render();scrollTo(0,0)}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeForm()});
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeForm()});
@@ -815,7 +824,18 @@ const actions={
   pushOn:()=>pushOn(),pushOff:()=>pushOff(),pushTest:()=>pushTest(),
   export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.values(S.items),null,1)],{type:'application/json'}));a.download='ohana-backup-'+today()+'.json';a.click()},
 };
-document.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.fold==='weeks')showWeeks=e.target.open},true);
+document.addEventListener('toggle',e=>{const f=e.target.dataset&&e.target.dataset.fold;if(!f)return;const o=e.target.open;if(f==='weeks')showWeeks=o;if(f==='done')showDoneRt=o;if(f==='dogrt')showDogRt=o;if(f==='rep')showRep=o},true);
+// Smooth opening and closing for every fold-out.
+document.addEventListener('click',e=>{const sm=e.target.closest('details>summary');if(!sm||calm.matches)return;const d=sm.parentElement;e.preventDefault();
+  if(d._a){d._a.cancel();d._a=null}
+  const from=d.offsetHeight;
+  if(!d.open){d.open=true;const to=d.offsetHeight;d.style.overflow='hidden';
+    d._a=d.animate({height:[from+'px',to+'px']},{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+    const c=sm.nextElementSibling;if(c)c.animate({opacity:[0,1],transform:['translateY(-4px)','none']},{duration:280,easing:'ease-out'});
+    d._a.onfinish=()=>{d.style.overflow='';d._a=null}}
+  else{d.open=false;const to=d.offsetHeight;d.open=true;d.style.overflow='hidden';
+    d._a=d.animate({height:[from+'px',to+'px']},{duration:220,easing:'cubic-bezier(.4,0,.6,1)'});
+    d._a.onfinish=()=>{d.open=false;d.style.overflow='';d._a=null}}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el&&actions[el.dataset.action]){e.preventDefault();actions[el.dataset.action](el)}});
 document.addEventListener('change',e=>{const el=e.target;const k=el.dataset.change;if(!k)return;const id=el.dataset.id;
   if(k==='dogcheck'){const lid=el.dataset.lid;if(el.checked)put({id:lid,type:'doglog',taskId:id,date:el.dataset.date,time:el.dataset.time,by:S.me,at:Date.now()});else del(lid)}
