@@ -56,6 +56,7 @@ details.more{margin:4px 0 8px}details.more summary{cursor:pointer;color:var(--gr
 i.p{background:var(--green)}i.d{background:var(--coral)}i.a{background:var(--sub)}
 .cal-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);margin:6px 6px 4px;justify-content:center}.cal-key span{display:flex;align-items:center;gap:5px}
 .fastkey{background:var(--warn);color:var(--ink);font-weight:500;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:10px}
+.dateline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .addslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.addslots:empty{display:none}.addslots button{border:1px dashed var(--line);background:none;color:var(--green);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
@@ -108,9 +109,9 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 <main id="main"></main>
 <nav id="tabs">
   <button data-action="tab" data-tab="today">Today</button>
+  <button data-action="tab" data-tab="away">Calendar</button>
   <button data-action="tab" data-tab="dogs">Dogs</button>
   <button data-action="tab" data-tab="meals">Meals</button>
-  <button data-action="tab" data-tab="away">Calendar</button>
   <button data-action="tab" data-tab="todos">Lists</button>
 </nav>
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
@@ -326,7 +327,7 @@ function todoRow(t){const late=t.due&&t.due<today()&&!t.done;
   <span class="grow" data-action="editTodo" data-id="${t.id}"><span class="t">${esc(t.text)}</span>${t.due?`<span class="sub" style="${late?'color:var(--coral)':''}">${late?'Overdue · ':''}${fmt(t.due)}${t.time?' at '+fmtClock(t.time):''}</span>`:''}</span>
   ${!t.who||t.who==='Either'?'':`<span class="who">${esc(t.who)}</span>`}</div>`}
 
-function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>`;
+function vToday(){const d=today(),away=awayOn(d);let h=`<div class="dateline"><p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><button class="link" style="color:var(--green);font-weight:600" data-action="tab" data-tab="away">Calendar</button></div>`;
   if(!S.me)h+=`<div class="card warn">Tell the app who you are in <a data-action="tab" data-tab="settings">Settings</a>, so check-offs show your name.</div>`;
   h+=careCard();
   const dAway=dogsAwayOn(d),dogsGone=dAway.length===DOGS.length;
