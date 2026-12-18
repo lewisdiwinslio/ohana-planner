@@ -979,7 +979,12 @@ addEventListener('online',()=>sync());
 {const h=location.hash.slice(1);if(h==='routines'){tab='todos';homeSec='Routines'}else if(TITLES[h]&&h!=='search'){if(OVERLAY.includes(h)){history.replaceState(null,'',location.pathname);history.pushState({ov:1},'');ovHist=true}tab=h}}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const g=e.data&&e.data.go;if(g==='routines'){homeSec='Routines';goTab('todos')}else if(g&&TITLES[g])goTab(g)});
 maybeSeed();cleanup();render();sync();loadPJ();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  // When a new version installs, reload once so it shows straight away (never mid-edit).
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloaded)return;reloaded=true;if(sheet.hidden)location.reload()});
+  navigator.serviceWorker.register('sw.js').then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})});
+}
 </script>
 </body>
 </html>
