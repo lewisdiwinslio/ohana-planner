@@ -98,6 +98,7 @@ const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Cho
 const KIND_ICON={};
 const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'To-dos',settings:'Settings'};
 const LS='ohana.v1';
+const PUSH_URL='';  // set to the reminders service address once it's deployed
 const main=document.getElementById('main');
 
 /* ---------- storage ---------- */
@@ -297,7 +298,41 @@ function vSettings(){
   <label class="field"><span>Household key</span><input id="key" value="${esc(S.key)}" placeholder="Same phrase as in the script"></label>
   <button class="btn" data-action="saveSync">Save and sync</button>
   <span class="sub" style="margin-top:8px">${S.url?(S.lastSync?'Last synced '+new Date(S.lastSync).toLocaleString():'Not synced yet'):'Not set up: everything stays on this phone only.'}${S.queue.length?' · '+S.queue.length+' change(s) waiting':''}</span></div>
+  <h2>Reminders</h2><div class="card" id="remcard">${remCard()}</div>
   <h2>Backup</h2><div class="card"><div class="quick" style="margin:0"><button class="btn" style="flex:1" data-action="export">Download a backup</button><button class="btn" style="flex:1;background:var(--soft);color:var(--green)" data-action="restore">Restore a backup</button></div><span class="sub" style="margin-top:8px">Restoring adds back anything in the backup file. It doesn't delete what's already here.</span></div>`}
+
+/* ---------- reminders (Web Push) ---------- */
+const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
+let remState='';
+function remCard(){
+  if(!PUSH_URL)return '<span class="sub">Reminders are being set up.</span>';
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){
+    return isIOS()&&!standalone()?'<span class="sub">On iPhone, add ʻOhana to your Home Screen first: open it in Safari, tap Share, then Add to Home Screen. Then open it from the Home Screen and come back here.</span>':'<span class="sub">This browser can\'t show reminders. On Android use Chrome; on iPhone add ʻOhana to the Home Screen from Safari.</span>'}
+  if(!S.me)return '<span class="sub">Choose who\'s using this phone above first.</span>';
+  if(!S.key)return '<span class="sub">Set up sharing first, so reminders know your household.</span>';
+  if(Notification.permission==='denied')return '<span class="sub">Notifications are blocked for ʻOhana. Turn them on in your phone\'s settings for this app, then come back.</span>';
+  const on=S.pushOn&&Notification.permission==='granted';
+  return `<span class="sub" style="margin-bottom:10px">${on?`Reminders are on for ${esc(S.me)} on this phone. You'll get a notice when a routine is due and not yet done, and 30 minutes before plans with a start time.`:`Get a notice on this phone when a routine is due and not yet done, and 30 minutes before plans.`}</span>
+  <div class="quick" style="margin:0">${on?`<button class="btn" style="flex:1" data-action="pushTest">Send a test</button><button class="btn" style="flex:1;background:var(--soft);color:var(--green)" data-action="pushOff">Turn off</button>`:`<button class="btn" style="flex:1" data-action="pushOn">Turn on reminders</button>`}</div>${remState?`<span class="sub" style="margin-top:8px">${esc(remState)}</span>`:''}`}
+async function pushOn(){
+  try{remState='Turning on…';render();
+    const perm=await Notification.requestPermission();if(perm!=='granted'){remState='Notifications weren\'t allowed.';render();return}
+    const reg=await navigator.serviceWorker.ready;
+    const {key}=await (await fetch(PUSH_URL+'/vapid')).json();
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&sub.options&&sub.options.applicationServerKey&&btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey)))!==btoa(String.fromCharCode(...ub64(key)))){await sub.unsubscribe();sub=null}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
+    const r=await (await fetch(PUSH_URL+'/subscribe',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,person:S.me,sub:sub.toJSON()})})).json();
+    if(r.error){remState=r.error==='wrong key'?'The household key doesn\'t match.':'Couldn\'t turn on reminders: '+r.error;render();return}
+    S.pushOn=true;save();remState='';render();toast('Reminders are on');pushTest();
+  }catch(e){remState='Couldn\'t turn on reminders. Check your connection and try again.';render()}}
+async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){fetch(PUSH_URL+'/unsubscribe',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}
+  S.pushOn=false;save();render();toast('Reminders are off on this phone')}
+async function pushTest(){try{const r=await (await fetch(PUSH_URL+'/test',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,person:S.me})})).json();
+  if(!r.sent)toast('Test didn\'t reach this phone yet. Try again in a moment.')}catch(e){toast('Couldn\'t reach the reminders service')}}
 
 function render(){
   document.getElementById('title').textContent=TITLES[tab];
@@ -390,12 +425,13 @@ const actions={
   filter:el=>{todoFilter=el.dataset.v;render()},
   tfilter:el=>{todayFilter=el.dataset.v;render()},
   toggleDone:()=>{showDone=!showDone;render()},
-  me:el=>{S.me=el.dataset.v;save();render()},
+  me:el=>{S.me=el.dataset.v;save();render();if(S.pushOn&&PUSH_URL)pushOn()},
   saveSync:()=>{S.url=document.getElementById('url').value.trim();S.key=document.getElementById('key').value.trim();S.lastSync=0;save();render();sync(true)},
   restore:()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
     inp.onchange=async()=>{try{const arr=JSON.parse(await inp.files[0].text());if(!Array.isArray(arr))throw 0;
       const items=arr.filter(i=>i&&i.id&&i.type&&!i.deleted);if(!items.length){toast('That backup has nothing to restore');return}
       put(...items.map(i=>({...i})));toast(`Restored ${items.length} items`)}catch(e){toast("That file isn't an ʻOhana backup")}};inp.click()},
+  pushOn:()=>pushOn(),pushOff:()=>pushOff(),pushTest:()=>pushTest(),
   export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.values(S.items),null,1)],{type:'application/json'}));a.download='ohana-backup-'+today()+'.json';a.click()},
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el&&actions[el.dataset.action]){e.preventDefault();actions[el.dataset.action](el)}});
