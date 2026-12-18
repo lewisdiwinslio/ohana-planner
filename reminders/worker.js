@@ -125,15 +125,22 @@ function norm(t) {
   if (n.freq === 'Weekly') n.freq = 'Certain weekdays';
   return n;
 }
-function dueOn(t, d) {
-  if (t.start && d < t.start) return false; if (t.end && d > t.end) return false;
-  const x = parse(d);
+// same repeat rules as the app
+export function repeatsOn(t, d) {
+  const x = parse(d), wd = list(t.weekdays || t.weekday), lastDay = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
   switch (t.freq) {
     case 'Daily': return true;
-    case 'Certain weekdays': return t.weekdays.includes(WEEKDAYS[x.getDay()]);
-    case 'Monthly': return x.getDate() === Number(t.monthday || 1);
+    case 'Certain weekdays': case 'Weekly': return wd.includes(WEEKDAYS[x.getDay()]);
+    case 'Monthly': return x.getDate() === Math.min(Number(t.monthday || 1), lastDay);
+    case 'Every few weeks': { if (!t.date || d < t.date) return false; const days = Math.round((x - parse(t.date)) / 864e5); return days % (7 * Math.max(1, Number(t.every) || 1)) === 0; }
+    case 'Every few months': { if (!t.date || d < t.date) return false; const a = parse(t.date), m = (x.getFullYear() - a.getFullYear()) * 12 + x.getMonth() - a.getMonth(); return m % Math.max(1, Number(t.every) || 1) === 0 && x.getDate() === Math.min(a.getDate(), lastDay); }
+    case 'Yearly': { if (!t.date) return false; const a = parse(t.date); return x.getMonth() === a.getMonth() && x.getDate() === a.getDate() && d >= t.date; }
     case 'Once': return t.date === d;
   } return false;
+}
+function dueOn(t, d) {
+  if (t.start && d < t.start && !(t.date && t.freq !== 'Once' && t.freq !== 'Daily')) return false; if (t.end && d > t.end) return false;
+  return repeatsOn(t, d);
 }
 function occursOn(a, d) {
   if (!a.date || d < a.date) return false;
@@ -159,6 +166,43 @@ function targetsFor(t, away) {
   return home;
 }
 const forTxt = f => f === 'Both dogs' ? DOGS.join(' & ') : f;
+
+const niceDate = d => parse(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+// bills (9 AM, three days before and on the day, and daily while overdue), dates (9 AM on the reminder day and the day), Ekādaśī meals (4 PM the day before)
+export function householdDue(items, now, sent, fasts) {
+  const live = items.filter(i => !i.deleted), byId = Object.fromEntries(live.map(i => [i.id, i])), out = [], d = now.date;
+  const away = awayOn(live, d), home = PEOPLE.filter(p => !away.includes(p)), both = home.length ? home : PEOPLE;
+  if (now.min >= 9 * 60 && now.min < 9 * 60 + 60) {
+    for (const b of live.filter(i => i.type === 'bill' && i.autopay !== 'Yes')) {
+      for (let i = -14; i <= 3; i++) {
+        const due = ymd(new Date(parse(d).getTime() + i * 864e5)); if (!repeatsOn(b, due) || (b.freq === 'Monthly' && b.start && due < b.start) || byId['paid_' + b.id + '_' + due]) continue;
+        if (!(i === 3 || i === 0 || (i < 0 && i >= -7))) continue;
+        const k = 'b:' + b.id + ':' + due + ':' + d; if (sent.has(k)) continue;
+        const people = b.payer && b.payer !== 'Either' ? [b.payer] : PEOPLE;
+        const num = parseFloat(String(b.amount || '').replace(/[^0-9.]/g, '')), amt = isNaN(num) ? '' : ' ($' + num.toFixed(num % 1 ? 2 : 0) + ')';
+        out.push({ key: k, people, data: { title: i < 0 ? `${b.title} is overdue` : i === 0 ? `${b.title} is due today` : `${b.title} is due in 3 days`, body: `Due ${niceDate(due)}${amt}. Tick it in ʻOhana when it's paid.`, tag: 'bill-' + b.id } });
+      }
+    }
+    for (const a of live.filter(i => i.type === 'anniv' && i.date)) {
+      const x = parse(a.date); let n = new Date(parse(d).getFullYear(), x.getMonth(), x.getDate()); if (a.yearly !== 'Yes') n = x; else if (ymd(n) < d) n = new Date(parse(d).getFullYear() + 1, x.getMonth(), x.getDate());
+      const on = ymd(n), until = daysBetween(d, on), r = Number(a.remind) || 0;
+      if (!(until === 0 || (r > 0 && until === r))) continue;
+      const k = 'a:' + a.id + ':' + on + ':' + until; if (sent.has(k)) continue;
+      const people = PEOPLE.filter(p => !(a.kind === 'Birthday' && new RegExp('\\b' + p + '\\b', 'i').test(a.title)));
+      out.push({ key: k, people, data: { title: until === 0 ? `Today: ${a.title}` : `${a.title} in ${until} day${until > 1 ? 's' : ''}`, body: until === 0 ? (a.kind === 'Birthday' ? 'Happy birthday!' : a.kind === 'Anniversary' ? 'Happy anniversary!' : 'A day to remember.') : `On ${niceDate(on)}.`, tag: 'date-' + a.id } });
+    }
+  }
+  const tomorrow = ymd(new Date(parse(d).getTime() + 864e5));
+  if (fasts && fasts[tomorrow] && now.min >= 16 * 60 && now.min < 17 * 60) {
+    const k = 'ek:' + tomorrow;
+    if (!sent.has(k)) {
+      const planned = ['Breakfast', 'Lunch', 'Dinner'].filter(s => byId['meal_' + tomorrow + '_' + s] && !byId['meal_' + tomorrow + '_' + s].deleted && byId['meal_' + tomorrow + '_' + s].text);
+      out.push({ key: k, people: both, data: { title: `${fasts[tomorrow]} Ekādaśī is tomorrow`, body: planned.length === 3 ? 'Meals are planned. Make sure they\'re grain-free.' : 'Plan grain-free meals for tomorrow in ʻOhana.', tag: 'ek-' + tomorrow } });
+    }
+  }
+  return out;
+}
 
 // Work out what to send right now. `sent` is a Set of keys already sent; returns [{key, people, data}].
 export function dueNotifications(items, now, sent, secret) {
@@ -199,7 +243,9 @@ async function runReminders(env) {
   const now = hawaiiNow(), secret = await env.REM.get('secret');
   const sentList = await env.REM.list({ prefix: 'sent:' + now.date + ':' });
   const sent = new Set(sentList.keys.map(k => k.name.slice(('sent:' + now.date + ':').length)));
-  const todo = dueNotifications(res.items || [], now, sent);
+  let fasts = null;
+  try { const pj = await (await fetch(PJ_DATA)).json(); fasts = {}; (pj.days || []).forEach(x => (x.e || []).forEach(e => { if (e.k === 'fast') fasts[x.d] = e.t; })); } catch (e) {}
+  const todo = [...dueNotifications(res.items || [], now, sent), ...householdDue(res.items || [], now, sent, fasts)];
   let n = 0;
   for (const x of todo) {
     if (x.data.done) x.data.done.sig = await hmac(secret, x.data.done.lid);
@@ -351,6 +397,12 @@ export default {
       if (url.pathname === '/test') {
         if (!(await checkKey(env, b.key))) return json({ error: 'wrong key' }, 403);
         const n = await notify(env, [b.person], { title: 'ʻOhana reminders are on', body: `This is how reminders will look on ${b.person}'s phone.`, tag: 'test' });
+        return json({ ok: true, sent: n });
+      }
+      if (url.pathname === '/msg') {
+        if (!(await checkKey(env, b.key))) return json({ error: 'wrong key' }, 403);
+        const to = (Array.isArray(b.to) ? b.to : [b.to]).filter(p => PEOPLE.includes(p)); if (!to.length || !b.text) return json({ error: 'bad request' }, 400);
+        const n = await notify(env, to, { title: `Note from ${PEOPLE.includes(b.from) ? b.from : 'ʻOhana'}`, body: String(b.text).slice(0, 300), tag: 'msg-' + Date.now() });
         return json({ ok: true, sent: n });
       }
       if (url.pathname === '/done') {
