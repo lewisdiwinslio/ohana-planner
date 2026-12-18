@@ -1,12 +1,33 @@
-// ʻOhana sync script. Paste into Extensions > Apps Script of a Google Sheet.
-// 1) Change SECRET to a long phrase only the two of you know (same phrase goes in the app's Settings).
-// 2) Deploy > New deployment > Web app: Execute as "Me", Who has access "Anyone". Copy the /exec URL.
-const SECRET = 'CHANGE-ME-to-a-long-phrase';
+/** @OnlyCurrentDoc */
+// ʻOhana sync script. Lives in Extensions > Apps Script of the ʻOhana Google Sheet.
+// Run setup() once: it makes a random household key and shows it on the "Setup" tab.
+// Deploy > New deployment > Web app: Execute as "Me", Who has access "Anyone". Use the /exec URL in the app.
+
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('KEY');
+  if (!key) {
+    key = Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+    props.setProperty('KEY', key);
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Setup');
+  if (!sh) sh = ss.insertSheet('Setup', 0);
+  sh.clear();
+  sh.getRange('A1:B3').setValues([
+    ['Household key', key],
+    ['Where it goes', 'ʻOhana app > Settings > Household key (same on both phones)'],
+    ['Note', 'Keep this private. Delete the KEY script property and run setup() again to make a new one.']
+  ]);
+  sh.setColumnWidth(1, 140); sh.setColumnWidth(2, 420);
+  sheet_();
+}
 
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return out_({ error: 'bad request' }); }
-  if (!body || body.key !== SECRET) return out_({ error: 'wrong key' });
+  const key = PropertiesService.getScriptProperties().getProperty('KEY');
+  if (!key || !body || body.key !== key) return out_({ error: 'wrong key' });
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
