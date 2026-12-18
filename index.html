@@ -56,7 +56,7 @@ details.more{margin:4px 0 8px}details.more summary{cursor:pointer;color:var(--gr
 .dots{display:flex;gap:3px;height:6px}.dots i,.cal-key i{display:inline-block;width:6px;height:6px;border-radius:50%}
 i.p{background:var(--green)}i.d{background:var(--coral)}i.a{background:var(--sub)}
 .cal-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);margin:6px 6px 4px;justify-content:center}.cal-key span{display:flex;align-items:center;gap:5px}
-.fastkey{background:var(--warn);color:var(--ink);font-weight:500;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:10px}
+.fastkey{background:var(--warn);color:var(--ink);font-weight:500;border-radius:99px;padding:2px 9px;line-height:16px}
 .dateline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .lateTxt{color:var(--coral)}
 .addfab{position:fixed;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:99px;background:var(--green);color:var(--card);font:inherit;font-weight:700;font-size:16px;padding:13px 22px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
@@ -553,7 +553,7 @@ function calGrid(){const y=calMonth.getFullYear(),mo=calMonth.getMonth(),first=n
     if(i>=35&&!inM&&dt.getDay()===0)break;
     const dots=[it.plans.length||it.away.length?'p':'',it.todos.length||it.vax.length||it.bills.some(b=>b.autopay!=='Yes'&&!get(paidId(b,d)))?'d':'',it.dates.length?'a':''].filter(Boolean);
     h+=`<button class="cal-d ${inM?'':'out'} ${d===t?'today':''} ${d===sel?'sel':''} ${it.fast?'fast':''}" data-action="calDay" data-v="${d}" aria-label="${fmt(d)}"><span class="n">${dt.getDate()}</span><span class="dots">${dots.map(x=>`<i class="${x}"></i>`).join('')}</span></button>`}
-  h+=`</div><p class="cal-key"><span><i class="p"></i>Plans, time away</span><span><i class="d"></i>Due</span><span><i class="a"></i>Dates</span><span><b class="fastkey">12</b>Ekādaśī</span></p></div>`;
+  h+=`</div><p class="cal-key"><span><i class="p"></i>Plans, time away</span><span><i class="d"></i>Due</span><span><i class="a"></i>Dates</span><span class="fastkey">Ekādaśī</span></p></div>`;
   return h}
 function dayAgenda(d){const it=dayItems(d);let rows='';
   if(it.fast)rows+=`<div class="card note" style="margin:0 0 8px"><b>${esc(it.fast)}</b><span class="sub">Grain-free meals.</span></div>`;
