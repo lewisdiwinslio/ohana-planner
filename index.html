@@ -13,9 +13,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;padding:calc(12px + env(safe-area-inset-top)) 12px 12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
-header h1{flex:1;margin:0;font-size:22px;font-weight:700}
+header h1{flex:1;min-width:0;margin:0;font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{border:0;background:none;color:var(--green);font:inherit;font-size:14px;font-weight:600;padding:8px 10px;border-radius:8px;cursor:pointer}
-#status{font-size:12px;color:var(--sub)}
+@media (max-width:350px){header button{padding:8px 6px;font-size:13px}header h1{font-size:20px}}
+#status{font-size:12px;color:var(--sub);white-space:nowrap}header button{flex:none}
 main{max-width:640px;margin:0 auto;padding:12px 16px}
 h2{font-size:14px;font-weight:700;color:var(--sub);margin:24px 4px 8px}
 .date{margin:4px 4px 12px;font-size:18px;font-weight:600}
@@ -38,7 +39,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--green);flex:none;
 .empty{color:var(--sub);margin:6px 4px}
 a{color:var(--green);font-weight:600;cursor:pointer}
 .add{display:block;width:100%;padding:12px 14px;border:0;background:none;color:var(--green);font:inherit;font-weight:600;text-align:left;cursor:pointer}
-.weeknav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}.weeknav b{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.weeknav button{flex:none}
 .weeknav button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .day.is-today{border-color:var(--green)}
 .dayhead{font-weight:600;margin-bottom:4px}
@@ -58,6 +59,12 @@ i.p{background:var(--green)}i.d{background:var(--coral)}i.a{background:var(--sub
 .fastkey{background:var(--warn);color:var(--ink);font-weight:500;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:10px}
 .dateline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .lateTxt{color:var(--coral)}
+.addfab{position:fixed;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:99px;background:var(--green);color:var(--card);font:inherit;font-weight:700;font-size:16px;padding:13px 22px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+main.withfab{padding-bottom:84px}
+.picks{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}.picks button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;font:inherit;cursor:pointer}.picks button b{font-weight:600}
+details.fold{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 14px 8px}details.fold>summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:var(--ink)}
+.foldrow{color:var(--sub);font-size:14px;justify-content:center;width:100%;background:none;border:0;font:inherit;cursor:pointer}
+.kv{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-of-type{border-bottom:0}.kv span:first-child{color:var(--sub);min-width:84px}.kv span:last-child{flex:1;white-space:pre-wrap}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .addslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.addslots:empty{display:none}.addslots button{border:1px dashed var(--line);background:none;color:var(--green);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
@@ -88,9 +95,9 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 @media (prefers-color-scheme:dark){.actions .primary{color:#121719}}
 .actions .danger{color:var(--coral)}
 .me{display:flex;gap:8px}.me button{flex:1}
-#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:calc(100% - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:calc(100% - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20}
 #toast[hidden]{display:none}
-#toast .undo{margin-left:10px;border:0;background:none;color:var(--soft);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+#toast .undo{pointer-events:auto;margin-left:10px;border:0;background:none;color:var(--soft);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .past{opacity:.55}
 .gf{display:inline-block;font-size:11px;font-weight:700;color:var(--green);background:var(--soft);padding:1px 7px;border-radius:99px;vertical-align:2px}
 .search{font-size:17px;padding:12px 14px;margin-bottom:12px}
@@ -114,6 +121,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
   <button data-action="tab" data-tab="meals">Meals</button>
   <button data-action="tab" data-tab="todos">Lists</button>
 </nav>
+<button id="addfab" class="addfab" data-action="addAny" hidden>+ Add</button>
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
 <div id="toast" hidden></div>
 <script>
@@ -127,7 +135,7 @@ const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Yard','Upkeep','Appointment','Other'];
 const FREQS=['Daily','Certain weekdays','Monthly','Every few weeks','Every few months','Yearly','Once'];
 const KIND_ICON={};
-const TITLES={today:'Today',meals:'Meals',dogs:'Dogs',routines:'Routines',away:'Calendar',todos:'Lists',settings:'Settings',search:'Search'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Dogs',routines:'Routines',away:'Calendar',pet:'Dog',todos:'Lists',settings:'Settings',search:'Search'};
 const LS='ohana.v1';
 const PUSH_URL='https://ohana-reminders.lewisdiwinslio.workers.dev';
 const main=document.getElementById('main');
@@ -315,12 +323,16 @@ const section=(title,inner)=>`<h2>${esc(title)}</h2><div class="list">${inner}</
 function dogRows(d,only){let ins=instances(d);if(only)ins=ins.filter(i=>only(i.t));
   if(todayFilter!=='Everyone')ins=ins.filter(i=>{if(todayFilter==='Dogs')return isDog(i.t.for);if(isPerson(i.t.for))return i.t.for===todayFilter;const w=whoFor(i.t,d);return w.startsWith(todayFilter)||w==='Either'});
   if(!ins.length)return '<p class="empty" style="padding:6px 8px">Nothing scheduled.</p>';
-  return ins.map(({t,time,lid})=>{const log=get(lid),who=whoFor(t,d);
+  const row=({t,time,lid})=>{const log=get(lid),who=whoFor(t,d);
     return `<label class="row ${log?'done':''}"><input type="checkbox" data-change="dogcheck" data-lid="${lid}" data-id="${t.id}" data-date="${d}" data-time="${esc(time)}" ${log?'checked':''}>
     <span class="tag">${esc(t.at?fmtClock(t.at):time==='Any time'?'Anytime':time)}</span>
     <span class="grow"><b>${esc(t.title)}</b><span class="sub">${routineSub(t,only&&t.for==='Both dogs')}</span>
     ${log?`<span class="sub">Done by ${esc(log.by||'someone')} at ${timeTxt(log.at)}</span>`:''}</span>
-    ${who==='Either'||who===t.for?'':`<span class="who ${/Sitter|Nobody/.test(who)?'sitter':''}">${esc(who)}</span>`}</label>`}).join('')}
+    ${who==='Either'||who===t.for?'':`<span class="who ${/Sitter|Nobody/.test(who)?'sitter':''}">${esc(who)}</span>`}</label>`};
+  const open=ins.filter(i=>!get(i.lid)),done=ins.filter(i=>get(i.lid));
+  let h=open.length?open.map(row).join(''):'<p class="empty" style="padding:6px 8px">All done.</p>';
+  if(done.length)h+=showDoneRt?done.map(row).join('')+`<button class="row foldrow" data-action="doneRt">Hide done</button>`:`<button class="row foldrow" data-action="doneRt">${done.length} done · Show</button>`;
+  return h}
 const fmtClock=s=>{const[h,m]=s.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
 
 function todoRow(t){const late=t.due&&t.due<today()&&!t.done;
@@ -355,17 +367,17 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<div class="dateline"><p
   const msgs=all('msg').filter(m=>!m.done&&m.from!==S.me&&(m.to==='Both'||m.to===S.me));
   if(msgs.length)h+=section('Notes for you',msgs.sort((a,b)=>b.at-a.at).map(msgRow).join(''));
   const insAll=instances(d),doneN=insAll.filter(i=>get(i.lid)).length;
-  h+=`<h2>Routines today${insAll.length?`, ${doneN} of ${insAll.length} done`:''}</h2><div class="list">${dogRows(d)}</div>`;
+  if(insAll.length)h+=`<h2>Routines today, ${doneN} of ${insAll.length} done</h2><div class="list">${dogRows(d)}</div>`;
   const td=all('todo').filter(t=>!t.done&&t.due&&t.due<=d).sort(byDue);
   if(td.length)h+=section(td.some(t=>t.due<d)?'To-dos due today and overdue':'To-dos due today',td.map(todoRow).join(''));
   const pt=plansOn(d);if(pt.length)h+=section('Plans today',pt.map(a=>planRow(a,d)).join(''));
   const bills=all('bill').map(b=>({b,due:billDue(b)})).filter(x=>x.due&&daysTo(x.due)<=3).sort((a,b)=>a.due.localeCompare(b.due));
   if(bills.length)h+=section('Bills',bills.map(x=>billRow(x.b,x.due)).join(''));
   const m=SLOTS.map(s=>{const it=get(mealId(d,s));return it&&it.text?`<button class="row" data-action="meal" data-date="${d}" data-slot="${s}"><span class="tag">${s}</span><span class="grow">${esc(it.text)}</span>${it.cook?`<span class="who">${esc(it.cook)}</span>`:''}</button>`:''}).join('');
-  h+=section('Meals today',m||`<p class="empty" style="padding:6px 8px">Nothing planned. <a data-action="tab" data-tab="meals">Plan meals</a></p>`);
+  if(m)h+=section('Meals today',m);
   const dts=all('anniv').map(a=>({a,d:nextDate(a)})).filter(x=>x.d&&daysTo(x.d)<=Math.max(0,Number(x.a.remind)||0)).sort((a,b)=>a.d.localeCompare(b.d));
   const vxs=vaxDue().filter(v=>daysTo(v.due)<=14);
-  if(dts.length||vxs.length)h+=section('Coming up',dts.map(x=>datRow(x.a,x.d)).join('')+vxs.map(vaxRow).join(''));
+  if(dts.length||vxs.length)h+=section('Coming up',dts.map(x=>datRow(x.a,x.d)).join('')+vxs.map(v=>vaxRow(v)).join(''));
   return h}
 
 function vMeals(){const ws=ymd(weekStart);
@@ -392,7 +404,7 @@ const VAX=['Rabies','DHPP (distemper combo)','Bordetella','Leptospirosis','Canin
 const pet=n=>get('pet_'+n)||{id:'pet_'+n,type:'pet',name:n};
 function ageTxt(b){if(!b)return '';const x=parse(b),n=new Date();let y=n.getFullYear()-x.getFullYear(),m=n.getMonth()-x.getMonth();if(n.getDate()<x.getDate())m--;if(m<0){y--;m+=12}return y>0?`${y} yr${y>1?'s':''}`:`${m} mo`}
 const vaxDue=()=>all('vax').filter(v=>v.due).sort((a,b)=>a.due.localeCompare(b.due));
-function vaxRow(v){const n=daysTo(v.due);return `<button class="row" data-action="editVax" data-id="${v.id}"><span class="grow"><b>${esc(v.dog)}: ${esc(v.name)}</b><span class="sub" style="${n<0?'color:var(--coral)':''}">${n<0?'Overdue since '+fmt(v.due):n===0?'Due today':'Due '+fmt(v.due)+(n<=60?`, in ${n} days`:'')}${v.given?', last done '+fmt(v.given):''}</span></span></button>`}
+function vaxRow(v,noDog){const n=daysTo(v.due);return `<button class="row" data-action="editVax" data-id="${v.id}"><span class="grow"><b>${noDog?'':esc(v.dog)+': '}${esc(v.name)}</b><span class="sub" style="${n<0?'color:var(--coral)':''}">${n<0?'Overdue since '+fmt(v.due):n===0?'Due today':'Due '+fmt(v.due)+(n<=60?`, in ${n} days`:'')}${v.given?', last done '+fmt(v.given):''}</span></span></button>`}
 function routineGroups(rs,fors,forDefault){let h='';
   fors.forEach(f=>{const g=rs.filter(t=>t.for===f).sort(bySlot);if(!g.length)return;
     h+=section(f==='Both dogs'?DOGS.join(' & '):f,g.map(t=>`<button class="row" data-action="editTask" data-id="${t.id}"><span class="grow"><b>${esc(t.title)}</b><span class="sub">${esc(freqTxt(t))} · ${esc(t.at?fmtClock(t.at):t.times.join(', '))}${t.details?' · '+esc(t.details):''}</span></span>${isPerson(t.for)||!t.who||t.who==='Either'?'':`<span class="who">${esc(t.who)}</span>`}</button>`).join(''))});
@@ -404,20 +416,33 @@ function pastWeek(only){let rows='';for(let i=1;i<=7;i++){const d=ymd(addDays(ne
 function vDogs(){const rs=routines();
   let h=`<p class="empty">Things you tick off on a schedule: meds, exercise, chores and upkeep. One-off jobs go in To-dos. The dogs' routines are on the Dogs tab.</p>`;
   h+=routineGroups(rs,FOR.filter(f=>!isDog(f)),S.me||'Household');
-  h+=pastWeek(t=>!isDog(t.for));
+  h+=`<details class="fold"><summary>Past week</summary>${pastWeek(t=>!isDog(t.for)).replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
+  const pn=all('dognote').filter(x=>!DOGS.includes(x.dog)&&x.dog!=='Both').sort((a,b)=>b.date.localeCompare(a.date));
+  h+=section('Doctor visits & notes',pn.map(x=>`<button class="row" data-action="editNote" data-id="${x.id}"><span class="grow"><b>${esc(x.dog)}</b> · ${fmt(x.date)}<span class="sub">${esc(x.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote" data-dog="${S.me||PEOPLE[0]}">+ Add a note</button>`);
   return h}
+const PET_FIELDS=[['breed','Breed'],['birthday','Birthday'],['weight','Weight'],['microchip','Microchip'],['vet','Vet'],['meds','Meds'],['allergies','Allergies'],['food','Food'],['notes','Notes']];
+function petSummary(n){const p=pet(n),v=all('vax').filter(x=>x.dog===n&&x.due).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  const bits=[[p.breed,ageTxt(p.birthday)].filter(Boolean).join(', ')];if(v)bits.push(`${v.name} ${daysTo(v.due)<0?'overdue':'due '+fmt(v.due)}`);
+  return bits.filter(Boolean).join(' · ')||'Profile, shots and vet notes'}
 function vPets(){const rs=routines(),d=today();
   let h=careCard();
   const ins=instances(d).filter(i=>isDog(i.t.for)),done=ins.filter(i=>get(i.lid)).length;
-  h+=`<h2>Today${ins.length?`, ${done} of ${ins.length} done`:''}</h2><div class="list">${dogRows(d,t=>isDog(t.for))}</div>`;
-  h+=careHistory();
-  h+=section('Profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||[p.vet?'Vet: '+p.vet:'',p.microchip?'Microchip on file':'',p.notes].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
-  const vx=vaxDue();h+=section('Shots, licenses & checkups',vx.map(vaxRow).join('')+`<button class="add" data-action="editVax">+ Add one</button>`);
+  if(ins.length)h+=`<h2>Today, ${done} of ${ins.length} done</h2><div class="list">${dogRows(d,t=>isDog(t.for))}</div>`;
+  h+=section('Nani & Chully'.replace('Nani & Chully',DOGS.join(' & ')),DOGS.map(n=>{const late=all('vax').some(x=>x.dog===n&&x.due&&daysTo(x.due)<0);return `<button class="row" data-action="openDog" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub" style="${late?'color:var(--coral)':''}">${esc(petSummary(n))}</span></span><span class="sub">›</span></button>`}).join(''));
   const dr=rs.filter(t=>isDog(t.for));
   h+=showDogRt?`<h2>All dog routines</h2>`+routineGroups(rs,['Both dogs',...DOGS],'Both dogs')+`<button class="link" data-action="dogRt">Done editing</button>`:`<button class="card tap" data-action="dogRt"><b>Edit routines</b><span class="sub">${dr.length?esc(dr.map(t=>t.title).join(', ')):'Add walks, meals, meds and grooming'}</span></button>`;
-  const notes=all('dognote').sort((a,b)=>b.date.localeCompare(a.date));
-  h+=section('Notes & vet visits',notes.map(n=>`<button class="row" data-action="editNote" data-id="${n.id}"><span class="grow"><b>${esc(n.dog==='Both'?'Both dogs':n.dog)}</b> · ${fmt(n.date)}<span class="sub">${esc(n.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote">+ Add a note</button>`);
-  h+=pastWeek(t=>isDog(t.for));
+  const hist=careHistory();if(hist)h+=`<details class="fold"><summary>Let out & fed history</summary>${hist.replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
+  h+=`<details class="fold"><summary>Past week</summary>${pastWeek(t=>isDog(t.for)).replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
+  return h}
+function vDog(){const n=petSel,p=pet(n);
+  const rows=PET_FIELDS.filter(([k])=>p[k]).map(([k,l])=>`<div class="kv"><span>${l}</span><span>${esc(k==='birthday'?fmt(p[k])+(ageTxt(p[k])?', '+ageTxt(p[k]):''):k==='weight'?p[k]+' lb':p[k])}</span></div>`).join('');
+  let h=`<div class="card">${rows||'<span class="sub">No details yet.</span>'}<button class="btn" style="width:100%;margin-top:10px" data-action="editPet" data-v="${n}">Edit profile</button></div>`;
+  const vx=all('vax').filter(x=>x.dog===n).sort((a,b)=>String(a.due||'9999').localeCompare(b.due||'9999'));
+  h+=section('Shots, licenses & checkups',vx.map(v=>vaxRow(v,true)).join('')+`<button class="add" data-action="editVax" data-dog="${n}">+ Add one</button>`);
+  const notes=all('dognote').filter(x=>x.dog===n||x.dog==='Both').sort((a,b)=>b.date.localeCompare(a.date));
+  h+=section('Vet visits & notes',notes.map(x=>`<button class="row" data-action="editNote" data-id="${x.id}"><span class="grow"><b>${fmt(x.date)}</b>${x.dog==='Both'?' · both dogs':''}<span class="sub">${esc(x.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote" data-dog="${n}">+ Add a note</button>`);
+  const rs=routines().filter(t=>t.for===n||t.for==='Both dogs').sort(bySlot);
+  if(rs.length)h+=section('Routines',rs.map(t=>`<button class="row" data-action="editTask" data-id="${t.id}"><span class="grow"><b>${esc(t.title)}</b><span class="sub">${esc(freqTxt(t))} · ${esc(t.at?fmtClock(t.at):t.times.join(', '))}${t.for==='Both dogs'?' · both dogs':''}</span></span></button>`).join(''));
   return h}
 
 /* ---------- calendar ---------- */
@@ -440,7 +465,7 @@ function dayAgenda(d){const it=dayItems(d);let rows='';
   if(it.fast)rows+=`<div class="card note" style="margin:0 0 8px"><b>${esc(it.fast)}</b><span class="sub">Grain-free meals.</span></div>`;
   if(it.brk)rows+=`<div class="card note" style="margin:0 0 8px">Break fast ${esc(brkTxt(it.brk))}</div>`;
   let list_=it.away.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')
-    +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(vaxRow).join('');
+    +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(v=>vaxRow(v)).join('');
   rows+=list_?`<div class="list">${list_}</div>`:'<p class="empty">Nothing on this day.</p>';
   return `<h2>${d===today()?'Today, ':''}${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
   <div class="addslots" style="margin-top:10px"><button data-action="editTemple" data-date="${d}">+ Program</button><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
@@ -457,13 +482,13 @@ function vAway(){const d0=today(),sel=calSel||d0;
     days+=`<h2>${i===0?'Today':i===1?'Tomorrow':fmt(d)}</h2><div class="list">`+
       aw.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')+
       ps.map(a=>planRow(a,d)).join('')+`</div>`}
-  h+=`<h2 style="margin-top:22px;font-size:15px;color:var(--ink)">Next two weeks</h2>`+(days||'<p class="empty">Nothing planned.</p>');
+  h+=`<details class="fold" ${showWeeks?'open':''} data-fold="weeks"><summary>Next two weeks</summary>${days||'<p class="empty">Nothing planned.</p>'}</details>`;
   const rep=all('activity').filter(a=>a.repeat&&a.repeat!=='Once'&&(!a.until||a.until>=d0));
   if(rep.length&&!showRep)h+=`<button class="card tap" data-action="repPlans" style="margin-top:18px"><b>Repeating plans (${rep.length})</b><span class="sub">${esc(rep.map(a=>a.title).join(', '))}</span></button>`;
   if(rep.length&&showRep)h+=`<button class="link" data-action="repPlans">Hide repeating plans</button>`+section('Repeating plans',rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join(''));
   return h}
 
-let homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
+let showWeeks=false,showDoneRt=false,petSel='Nani',homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
 function msgRow(m){return `<div class="row ${m.done?'done':''}"><input type="checkbox" data-change="msgcheck" data-id="${m.id}" ${m.done?'checked':''}>
   <span class="grow" data-action="editMsg" data-id="${m.id}"><span class="t">${esc(m.text)}</span><span class="sub">From ${esc(m.from||'someone')}${m.to&&m.to!=='Both'?' to '+esc(m.to):''}, ${new Date(m.at).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})}</span></span></div>`}
 function billRow(b,due){const n=due?daysTo(due):99;
@@ -573,9 +598,10 @@ async function pushTest(){try{const r=await (await fetch(PUSH_URL+'/test',{metho
   if(!r.sent)toast('Test didn\'t reach this phone yet. Try again in a moment.')}catch(e){toast('Couldn\'t reach the reminders service')}}
 
 function render(){
-  document.getElementById('title').textContent=TITLES[tab];
+  document.getElementById('title').textContent=tab==='pet'?petSel:TITLES[tab];
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  main.innerHTML=({today:vToday,meals:vMeals,dogs:vPets,routines:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
+  document.getElementById('addfab').hidden=tab!=='today';main.classList.toggle('withfab',tab==='today');
+  main.innerHTML=({today:vToday,meals:vMeals,dogs:vPets,pet:vDog,routines:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
 }
 
 /* ---------- forms ---------- */
@@ -583,7 +609,7 @@ const sheet=document.getElementById('sheet'),form=document.getElementById('form'
 let formHist=false,ownBack=0;
 function closeForm(fromPop){if(sheet.hidden)return;sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
 // Calendar, Settings and Search open over the tab you came from; the phone's back button returns to it.
-const OVERLAY=['away','settings','search'];let ovHist=false,baseTab='today';
+const OVERLAY=['away','settings','search','pet'];let ovHist=false,baseTab='today';
 function goTab(t){if(!TITLES[t])return;const toO=OVERLAY.includes(t);
   if(toO&&!ovHist){if(!OVERLAY.includes(tab))baseTab=tab;history.pushState({ov:1},'');ovHist=true}
   else if(!toO&&ovHist){ovHist=false;ownBack++;history.back()}
@@ -610,11 +636,33 @@ function openForm(title,fields,vals,onSave,onDelete){vals=vals||{};
   if(sheet.hidden&&!formHist){history.pushState({form:1},'');formHist=true}
   sheet.hidden=false;
 }
+function openPicker(title,items){form.innerHTML=`<h2>${esc(title)}</h2><div class="picks">${items.map((x,i)=>`<button type="button" data-i="${i}"><b>${esc(x.label)}</b>${x.sub?`<span class="sub">${esc(x.sub)}</span>`:''}</button>`).join('')}</div><div class="actions"><span class="grow"></span><button type="button" data-x="cancel">Cancel</button></div>`;
+  form.onsubmit=e=>e.preventDefault();form.oninput=form.onchange=null;
+  form.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x==='cancel')return closeForm();if(b.dataset.i!=null)items[+b.dataset.i].run()};
+  if(sheet.hidden&&!formHist){history.pushState({form:1},'');formHist=true}
+  sheet.hidden=false}
+function sendMsg(v){const m={id:uid(),type:'msg',text:v.text.trim(),to:v.to||'Both',from:S.me||'',at:Date.now(),done:false};put(m);
+  if(v.ping&&PUSH_URL&&S.key){const to=m.to==='Both'?PEOPLE.filter(p=>p!==S.me):[m.to];fetch(PUSH_URL+'/msg',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,to,from:S.me,text:m.text})}).then(r=>r.json()).then(r=>toast(r.sent?'Note sent':'Saved. Their phone hasn\'t turned on reminders yet.')).catch(()=>toast('Saved. Couldn\'t send it to their phone.'))}}
 function splitList(s){return String(s||'').split(/[\n,]/).map(x=>x.trim()).filter(Boolean)}
 function groceryItems(text){const have=new Set(all('grocery').filter(g=>!g.done).map(g=>g.text.toLowerCase()));
   return splitList(text).filter(t=>{const k=t.toLowerCase();if(have.has(k))return false;have.add(k);return true}).map((t,i)=>({id:uid()+i,type:'grocery',text:t,done:false,by:S.me,createdAt:Date.now()+i}))}
 
+const ADD_ITEMS=()=>[
+  {label:'To-do',sub:'A one-off job',run:()=>actions.newTodo({dataset:{}})},
+  {label:'Program',sub:'At NSA, RGM or elsewhere',run:()=>actions.editTemple({dataset:{}})},
+  {label:'Plan',sub:'Something you go to at a set time',run:()=>actions.editPlan({dataset:{}})},
+  {label:'Note for each other',sub:'Shows on the other phone',run:()=>actions.newMsg()},
+  {label:'Grocery item',run:()=>actions.newGrocery()},
+  {label:'Routine',sub:'Meds, chores, dog walks on a schedule',run:()=>actions.editTask({dataset:{}})},
+  {label:'Time away',sub:'Either of you or the dogs',run:()=>actions.editAway({dataset:{}})},
+  {label:'Bill',run:()=>actions.editBill({dataset:{}})},
+  {label:'Birthday or date',run:()=>actions.editDate({dataset:{}})},
+  {label:'Shot, license or checkup',run:()=>actions.editVax({dataset:{}})},
+  {label:'Vet or doctor note',run:()=>actions.editNote({dataset:{}})}];
 const actions={
+  addAny:()=>openPicker('What are you adding?',ADD_ITEMS()),
+  newMsg:()=>openForm('Note for each other',[{name:'text',label:'Note',type:'textarea',required:true,ph:'e.g. Out of ghee, vet called back'},{name:'to',label:'For',type:'select',options:['Both',...PEOPLE.filter(p=>p!==S.me)]},{name:'ping',label:'Send it to their phone now',type:'select',options:['Yes','No']}],{to:'Both',ping:'Yes'},v=>sendMsg({...v,ping:v.ping==='Yes'})),
+  newGrocery:()=>openForm('Grocery item',[{name:'text',label:'Item (or several, separated by commas)',required:true}],{},v=>{const items=groceryItems(v.text);if(items.length){put(...items);toast('Added to the grocery list')}else toast('Already on the list')}),
   care:el=>{const it=el.dataset.id?get(el.dataset.id):null,kind=it?it.kind:el.dataset.v,n=new Date(),t=it?new Date(it.at):n;
     const hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');
     openForm(it?'Edit: '+CARE[kind]:CARE[kind],[{name:'dogs',label:'Which dogs',type:'checks',options:DOGS},{name:'time',label:'Time',type:'time',required:true},{name:'date',label:'Date',type:'date',required:true},{name:'note',label:'Note (optional)',ph:kind==='fed'?'e.g. Half portion, skipped the rice':'e.g. Pooped, quick pee only'}],
@@ -660,7 +708,7 @@ const actions={
         const base={...(raw||{start:today()})};delete base.when;delete base.weekday;delete base.dogs;
         put({...base,id:raw?raw.id:uid(),type:'dogtask',...v,title:v.title.trim()})},raw?()=>del(raw.id):null)},
   editNote:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it,
+    openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it||{dog:el.dataset.dog||DOGS[0]},
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
   editTemple:el=>{const it=el.dataset.id?get(el.dataset.id):null,known=['NSA','RGM'];
     const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Program',where:'NSA',date:el.dataset.date||today(),who:PEOPLE.join(','),prep:''};
@@ -698,6 +746,8 @@ const actions={
   pfilter:el=>{planFilter=el.dataset.v;render()},
   homeSec:el=>{homeSec=el.dataset.v;render()},
   dogRt:()=>{showDogRt=!showDogRt;render()},
+  openDog:el=>{petSel=el.dataset.v;goTab('pet')},
+  doneRt:()=>{showDoneRt=!showDoneRt;render()},
   calM:el=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.n),1);render()},
   calDay:el=>{const d=el.dataset.v;calSel=calSel===d&&d!==today()?today():d;const x=parse(calSel);if(x.getMonth()!==calMonth.getMonth()||x.getFullYear()!==calMonth.getFullYear())calMonth=new Date(x.getFullYear(),x.getMonth(),1);render()},
   newTodo:el=>openForm('New to-do',[{type:'hint',text:'A one-off job. For something that repeats, add a routine instead.'},{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE],value:S.me||'Either'},{name:'due',label:'Due',type:'date',value:el.dataset.date||today()},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],{},
@@ -716,7 +766,7 @@ const actions={
     openForm(n,[{name:'breed',label:'Breed'},{name:'birthday',label:'Birthday (or best guess)',type:'date'},{name:'weight',label:'Weight (lb)'},{name:'microchip',label:'Microchip number'},{name:'vet',label:'Vet and phone',ph:'e.g. Keaʻau Animal Hospital, 808-…'},{name:'meds',label:'Current meds'},{name:'allergies',label:'Allergies or sensitivities'},{name:'food',label:'Food and amount'},{name:'notes',label:'Notes',type:'textarea',ph:'Behavior, sitter instructions, anything to remember'}],p,
       v=>put({...p,...v}))},
   editVax:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    openForm(it?'Edit shot, license or checkup':'Shot, license or checkup',[{name:'dog',label:'Dog',type:'select',options:DOGS},{name:'name',label:'What',type:'select',options:VAX},{name:'given',label:'Last done (optional)',type:'date'},{name:'due',label:'Next due',type:'date',required:true},{name:'notes',label:'Notes (optional)'}],it||{dog:DOGS[0],name:VAX[0]},
+    openForm(it?'Edit shot, license or checkup':'Shot, license or checkup',[{name:'dog',label:'Dog',type:'select',options:DOGS},{name:'name',label:'What',type:'select',options:VAX},{name:'given',label:'Last done (optional)',type:'date'},{name:'due',label:'Next due',type:'date',required:true},{name:'notes',label:'Notes (optional)'}],it||{dog:el.dataset.dog||DOGS[0],name:VAX[0]},
       v=>put({...(it||{}),id:it?it.id:uid(),type:'vax',...v}),it?()=>del(it.id):null)},
   editBill:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit bill':'New bill',[
@@ -761,6 +811,7 @@ const actions={
   pushOn:()=>pushOn(),pushOff:()=>pushOff(),pushTest:()=>pushTest(),
   export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(Object.values(S.items),null,1)],{type:'application/json'}));a.download='ohana-backup-'+today()+'.json';a.click()},
 };
+document.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.fold==='weeks')showWeeks=e.target.open},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(el&&actions[el.dataset.action]){e.preventDefault();actions[el.dataset.action](el)}});
 document.addEventListener('change',e=>{const el=e.target;const k=el.dataset.change;if(!k)return;const id=el.dataset.id;
   if(k==='dogcheck'){const lid=el.dataset.lid;if(el.checked)put({id:lid,type:'doglog',taskId:id,date:el.dataset.date,time:el.dataset.time,by:S.me,at:Date.now()});else del(lid)}
@@ -771,8 +822,7 @@ document.addEventListener('change',e=>{const el=e.target;const k=el.dataset.chan
   if(k==='paycheck'){const b=get(id),d=el.dataset.date;if(b&&d){const pid=paidId(b,d);put({id:pid,type:'billpaid',billId:b.id,date:d,by:S.me,at:Date.now()});toast(`${b.title} marked paid`,()=>del(pid))}}});
 document.addEventListener('submit',e=>{const f=e.target;const k=f.dataset.form;if(!k)return;e.preventDefault();const v=Object.fromEntries(new FormData(f));
   if(k==='grocery'){const items=groceryItems(v.text);if(items.length)put(...items);else if(v.text.trim())toast('Already on the list');setTimeout(()=>main.querySelector('[data-form=grocery] input')?.focus(),0)}
-  if(k==='msg'&&v.text.trim()){const m={id:uid(),type:'msg',text:v.text.trim(),to:v.to||'Both',from:S.me||'',at:Date.now(),done:false};put(m);
-    if(v.ping&&PUSH_URL&&S.key){const to=m.to==='Both'?PEOPLE.filter(p=>p!==S.me):[m.to];fetch(PUSH_URL+'/msg',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,to,from:S.me,text:m.text})}).then(r=>r.json()).then(r=>toast(r.sent?'Note sent':'Saved. Their phone hasn\'t turned on reminders yet.')).catch(()=>toast('Saved. Couldn\'t send it to their phone.'))}}
+  if(k==='msg'&&v.text.trim())sendMsg(v);
   if(k==='todo'&&v.text.trim())put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due||(v.time?today():''),time:v.time||'',done:false,createdAt:Date.now(),by:S.me})});
 
 let toastT;function toast(m,undo){const t=document.getElementById('toast');t.textContent=m;
