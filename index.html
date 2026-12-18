@@ -411,7 +411,7 @@ let tab='today',weekStart=parse(today()),showDone=false,todoFilter='All',todayFi
 const section=(title,inner)=>`<h2>${esc(title)}</h2><div class="list">${inner}</div>`;
 
 const skippedLid=lid=>{const l=get(lid);return !!(l&&l.skipped)};
-function dogRows(d,only){let ins=instances(d).filter(i=>!skippedLid(i.lid));if(only)ins=ins.filter(i=>only(i.t));
+function dogRows(d,only){let all_=instances(d);if(only)all_=all_.filter(i=>only(i.t));const skipped=all_.filter(i=>skippedLid(i.lid));let ins=all_.filter(i=>!skippedLid(i.lid));
   if(todayFilter!=='Everyone')ins=ins.filter(i=>{if(todayFilter==='Dogs')return isDog(i.t.for);if(isPerson(i.t.for))return i.t.for===todayFilter;const w=whoFor(i.t,d);return w.startsWith(todayFilter)||w==='Either'});
   if(!ins.length)return '<p class="empty" style="padding:6px 8px">Nothing scheduled.</p>';
   const row=({t,time,lid})=>{const log=get(lid),who=whoFor(t,d);
@@ -422,6 +422,7 @@ function dogRows(d,only){let ins=instances(d).filter(i=>!skippedLid(i.lid));if(o
     ${who==='Either'||who===t.for?'':`<span class="who ${/Sitter|Nobody/.test(who)?'sitter':''}">${esc(who)}</span>`}</label>`};
   const open=ins.filter(i=>!get(i.lid)),done=ins.filter(i=>get(i.lid));
   let h=open.length?open.map(row).join(''):'<p class="empty" style="padding:6px 8px">All done.</p>';
+  if(skipped.length)h+=`<details class="donefold"><summary class="row foldrow">${skipped.length} skipped</summary><div>${skipped.map(i=>`<button class="row" data-action="unskip" data-lid="${i.lid}"><span class="tag">${esc(i.t.at?fmtClock(i.t.at):i.time==='Any time'?'Anytime':i.time)}</span><span class="grow"><b>${esc(i.t.title)}</b><span class="sub">Skipped. Tap to bring it back.</span></span></button>`).join('')}</div></details>`;
   if(done.length)h+=`<details class="donefold" data-fold="done" ${showDoneRt?'open':''}><summary class="row foldrow">${done.length} done</summary><div>${done.map(row).join('')}</div></details>`;
   return h}
 const fmtClock=s=>{const[h,m]=s.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
@@ -851,6 +852,7 @@ const actions={
   pfilter:el=>{planFilter=el.dataset.v;render()},
   homeSec:el=>{homeSec=el.dataset.v;render()},
   dogRt:()=>{showDogRt=!showDogRt;render()},
+  unskip:el=>{del(el.dataset.lid);toast('Back on the list')},
   openDog:el=>{petSel=el.dataset.v;goTab('pet')},
   doneRt:()=>{showDoneRt=!showDoneRt;render()},
   calM:el=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.n),1);render()},
