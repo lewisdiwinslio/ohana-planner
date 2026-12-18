@@ -6,23 +6,29 @@
 <title>ʻOhana</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
-<meta name="theme-color" content="#2f5d50">
+<meta name="theme-color" content="#2b2622">
 <style>
-:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#2a2a27;--sub:#6f6a60;--line:#e5ddcc;--green:#2f5d50;--coral:#d9694c;--soft:#e8f0ec;--warn:#fdf0d5;--alert:#fbe3dc}
-@media (prefers-color-scheme:dark){:root{--bg:#171a18;--card:#212622;--ink:#ece8df;--sub:#a39d90;--line:#333a35;--green:#7fb3a0;--coral:#f08a6d;--soft:#24332d;--warn:#3a3221;--alert:#3d2620}}
+:root{--bg:#f3ebdd;--card:#fffaf1;--ink:#2b2622;--sub:#76695c;--line:#e4d6c1;--green:#1f6f78;--coral:#c4422f;--soft:#e2efee;--warn:#f8ecd3;--alert:#f8e1da;--lava:#2b2622;--lava2:#3a332d;--ochre:#c4874a;--sand:#f3ebdd;--onlava:#f3ebdd;
+--kapa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Crect width='28' height='14' fill='%23c4874a'/%3E%3Cpath d='M0 14L7 3L14 14ZM14 14L21 3L28 14Z' fill='%232b2622'/%3E%3Cpath d='M7 0L10 0L8.5 2.5Z M21 0L24 0L22.5 2.5Z' fill='%232b2622'/%3E%3Ccircle cx='14' cy='5' r='1.6' fill='%23f3ebdd'/%3E%3Ccircle cx='0' cy='5' r='1.6' fill='%23f3ebdd'/%3E%3Ccircle cx='28' cy='5' r='1.6' fill='%23f3ebdd'/%3E%3C/svg%3E");
+--tapa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='%23b08960' stroke-opacity='.13' stroke-width='1.5'%3E%3Cpath d='M0 24L12 12L24 24L36 12L48 24'/%3E%3Cpath d='M0 48L12 36L24 48L36 36L48 48'/%3E%3C/g%3E%3Cg fill='%23b08960' fill-opacity='.10'%3E%3Ccircle cx='12' cy='22' r='1.6'/%3E%3Ccircle cx='36' cy='22' r='1.6'/%3E%3Ccircle cx='12' cy='46' r='1.6'/%3E%3Ccircle cx='36' cy='46' r='1.6'/%3E%3C/g%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root{--bg:#191512;--card:#25201b;--ink:#efe6d8;--sub:#a99a88;--line:#3a322a;--green:#63b7b5;--coral:#e8735c;--soft:#1f3133;--warn:#3a3020;--alert:#40241d;--lava:#110e0c;--lava2:#1d1916;--onlava:#efe6d8;
+--tapa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cg fill='none' stroke='%23c4874a' stroke-opacity='.07' stroke-width='1.5'%3E%3Cpath d='M0 24L12 12L24 24L36 12L48 24'/%3E%3Cpath d='M0 48L12 36L24 48L36 36L48 48'/%3E%3C/g%3E%3C/svg%3E")}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--green);color:#fff}
-@media (prefers-color-scheme:dark){header{color:#10201a}}
-header h1{flex:1;margin:0;font-size:20px;font-weight:650}
+body{margin:0;background:var(--bg) var(--tapa);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 16px 22px;background:linear-gradient(var(--lava),var(--lava2));color:var(--onlava)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:var(--kapa);background-size:24px 12px;border-top:2px solid var(--ochre)}
+header h1{flex:1;margin:0;font:600 22px/1.2 Georgia,"Iowan Old Style","Palatino Linotype",serif;letter-spacing:.01em}
+header h1::before{content:"ʻOhana";color:var(--ochre);font-size:14px;font-family:system-ui,sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase;display:block}
 header button{background:none;border:0;color:inherit;font-size:20px;padding:6px 8px;cursor:pointer}
 #status{font-size:12px;opacity:.85}
 main{max-width:640px;margin:0 auto;padding:12px 14px}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);margin:22px 4px 8px}
-.date{margin:4px 4px 10px;font-size:18px;font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
-.card.warn{background:var(--warn)}.card.alert{background:var(--alert);border-color:transparent}.card.note{background:var(--soft);border-color:transparent}
-.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--sub);margin:24px 4px 8px;display:flex;align-items:center;gap:8px}
+h2::before{content:"";width:14px;height:9px;flex:none;background:var(--coral);clip-path:polygon(0 100%,50% 0,100% 100%)}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.date{margin:6px 4px 12px;font:600 24px/1.2 Georgia,"Iowan Old Style",serif;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(43,38,34,.06);padding:10px 12px;margin:8px 0}
+.card.warn{background:var(--warn)}.card.alert{background:var(--alert);border-color:transparent;border-left:4px solid var(--coral)}.card.note{background:var(--soft);border-color:transparent;border-left:4px solid var(--green)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(43,38,34,.06)}
 .row{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .list>.row:last-child{border-bottom:0}
 .row.done .grow b,.row.done .grow>.t{text-decoration:line-through;opacity:.55}
@@ -37,7 +43,7 @@ a{color:var(--green);font-weight:600;cursor:pointer}
 .add{display:block;width:100%;padding:11px;border:0;background:none;color:var(--green);font:inherit;font-weight:600;text-align:left;cursor:pointer}
 .weeknav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 6px}
 .weeknav button{font-size:22px;border:0;background:var(--card);border:1px solid var(--line);border-radius:10px;width:44px;height:38px;color:inherit;cursor:pointer}
-.day.is-today{border-color:var(--green);border-width:2px}
+.day.is-today{border-color:var(--green);border-width:2px;background:linear-gradient(var(--soft),var(--card) 60%)}
 .dayhead{font-weight:600;margin-bottom:4px}
 .slot{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:6px 0;cursor:pointer}
 .slot.blank .grow{color:var(--sub)}
@@ -46,15 +52,17 @@ a{color:var(--green);font-weight:600;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
 textarea{min-height:70px}
 button.primary,.quick button,.btn{background:var(--green);color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
-@media (prefers-color-scheme:dark){button.primary,.quick button,.btn{color:#10201a}}
+@media (prefers-color-scheme:dark){button.primary,.quick button,.btn{color:#0d1f21}}
 .link{border:0;background:none;color:var(--coral);font:inherit;padding:8px 4px;cursor:pointer}
 .chips{display:flex;gap:6px;margin:0 0 8px}
 .chips button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
 .chips button.on{background:var(--green);border-color:var(--green);color:#fff}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;border:0;background:none;color:var(--sub);font:inherit;font-size:11px;padding:8px 0 9px;cursor:pointer}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--lava);border-top:3px solid var(--ochre);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;color:#b9aa96;font:inherit;font-size:11px;padding:8px 0 9px;cursor:pointer}
 nav button span{display:block;font-size:20px;line-height:1.2}
-nav button.on{color:var(--green);font-weight:700}
+nav button.on{color:var(--onlava);font-weight:700}
+nav button.on span{transform:translateY(-1px);filter:drop-shadow(0 0 6px rgba(196,135,74,.6))}
+nav button.on::after{content:"";display:block;width:18px;height:3px;margin:3px auto 0;border-radius:2px;background:var(--ochre)}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 #sheet[hidden]{display:none}
 #form{background:var(--bg);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
