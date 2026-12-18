@@ -155,10 +155,16 @@ function occursOn(a, d) {
   return d <= (a.endDate || a.date);
 }
 function awayOn(items, d) {
-  const p = items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).map(i => i.person);
+  const p = items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).map(i => i.person).filter(x => PEOPLE.includes(x));
   items.filter(i => i.type === 'activity' && i.overnight === 'Yes' && occursOn(i, d)).forEach(a => list(a.who).forEach(w => { if (PEOPLE.includes(w)) p.push(w); }));
   return [...new Set(p)];
 }
+function dogsAwayOn(items, d) {
+  const out = [];
+  items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).forEach(a => { if (a.person === 'Both dogs') out.push(...DOGS); else if (DOGS.includes(a.person)) out.push(a.person); });
+  return [...new Set(out)];
+}
+function pausedOn(t, items, d) { const da = dogsAwayOn(items, d); return da.includes(t.for) || (t.for === 'Both dogs' && DOGS.every(x => da.includes(x))); }
 function targetsFor(t, away) {
   const home = PEOPLE.filter(p => !away.includes(p));
   if (PEOPLE.includes(t.for)) return [t.for];
@@ -206,7 +212,9 @@ export function householdDue(items, now, sent, fasts) {
       if (fasts && fasts[day]) bits.push(fasts[day] + ' Ekādaśī');
       const aw = awayOn(live, day), prevAw = i === 1 ? awayOn(live, d) : awayOn(live, ymd(new Date(parse(day).getTime() - 864e5)));
       aw.filter(p => !prevAw.includes(p)).forEach(p => bits.push(p + ' away'));
-      if (aw.length >= 2 && !(prevAw.length >= 2)) bits.push('dogs need a sitter');
+      const dg = dogsAwayOn(live, day), prevDg = dogsAwayOn(live, ymd(new Date(parse(day).getTime() - 864e5)));
+      if (dg.length && !dg.every(x => prevDg.includes(x))) bits.push(dg.join(' & ') + ' away');
+      if (aw.length >= 2 && dg.length < DOGS.length && !(prevAw.length >= 2)) bits.push('dogs need a sitter');
       live.filter(a => a.type === 'activity' && occursOn(a, day) && (!a.endDate || a.date === day || (a.repeat || 'Once') !== 'Once')).sort((a, b) => String(a.start || '99').localeCompare(b.start || '99')).forEach(a => bits.push(a.title + (a.start ? ' ' + clock(a.start).replace(':00', '') : '')));
       live.filter(b => b.type === 'bill' && repeatsOn(b, day) && !byId['paid_' + b.id + '_' + day]).forEach(b => bits.push(b.title + (b.autopay === 'Yes' ? ' (autopay)' : ' due')));
       live.filter(a => a.type === 'anniv' && a.date && (a.yearly === 'Yes' ? a.date.slice(5) === day.slice(5) : a.date === day)).forEach(a => bits.push(a.title));
@@ -232,7 +240,7 @@ export function dueNotifications(items, now, sent, secret) {
   const byId = Object.fromEntries(live.map(i => [i.id, i]));
   const d = now.date, away = awayOn(live, d), out = [];
   for (const raw of live.filter(i => i.type === 'dogtask')) {
-    const t = norm(raw); if (!dueOn(t, d)) continue;
+    const t = norm(raw); if (!dueOn(t, d) || pausedOn(t, live, d)) continue;
     for (const time of t.times) {
       const multi = t.times.length > 1, lid = 'log_' + t.id + '_' + d + (multi ? '_' + time : '');
       if (byId[lid]) continue; // already checked off
