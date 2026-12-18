@@ -144,6 +144,7 @@ function dueOn(t, d) {
 }
 function occursOn(a, d) {
   if (!a.date || d < a.date) return false;
+  if (a.skip && list(a.skip).includes(d)) return false;
   const x = parse(d), s0 = parse(a.date);
   if (a.repeat === 'Weekly' || a.repeat === 'Every 2 weeks') {
     if (a.until && d > a.until) return false;
