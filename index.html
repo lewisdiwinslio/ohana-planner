@@ -222,7 +222,7 @@ function plansOn(d,filter){let ps=all('activity').filter(a=>occursOn(a,d));
 function planTime(a,d){if(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once')){return d===a.date?(a.start?'from '+fmtClock(a.start):'starts'):d===a.endDate?(a.end?'until '+fmtClock(a.end):'ends'):'all day'}
   return a.start?fmtClock(a.start):'Any time'}
 function planRow(a,d){const who=list(a.who);
-  return `<button class="row" data-action="editPlan" data-id="${a.id}"><span class="tag">${esc(planTime(a,d))}</span><span class="grow"><b>${esc(a.title)}</b><span class="sub">${[a.start&&a.end&&!(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once'))?'until '+fmtClock(a.end):'',a.place,who.length===WHO_ALL.length?'Everyone':who.join(', ')].filter(Boolean).map(esc).join(' · ')}${a.overnight==='Yes'?' · away overnight':''}</span></span></button>`}
+  return `<button class="row" data-action="editPlan" data-id="${a.id}"><span class="tag">${esc(planTime(a,d))}</span><span class="grow"><b>${esc(a.title)}</b><span class="sub">${[a.start&&a.end&&!(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once'))?'until '+fmtClock(a.end):'',a.place,who.length===WHO_ALL.length?'Everyone':who.join(', ')].filter(Boolean).map(esc).join(' · ')}${a.overnight==='Yes'?' · away overnight':''}${a.prep?`<br>${esc(list(a.prep).join(', '))}`:''}</span></span></button>`}
 function sitterGaps(days){const out=[];let start=null,prev=null;
   for(let i=0;i<=days;i++){const d=ymd(addDays(new Date(),i));const both=awayOn(d).length>=2&&dogsAwayOn(d).length<DOGS.length;
     if(both&&!start)start=d; if(!both&&start){out.push([start,prev]);start=null} prev=d}
@@ -440,7 +440,7 @@ function dayAgenda(d){const it=dayItems(d);let rows='';
     +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(vaxRow).join('');
   rows+=list_?`<div class="list">${list_}</div>`:'<p class="empty">Nothing on this day.</p>';
   return `<h2>${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
-  <div class="addslots" style="margin-top:10px"><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
+  <div class="addslots" style="margin-top:10px"><button data-action="editTemple" data-date="${d}">+ Temple program</button><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
 function vAway(){const d0=today();
   let h=calGrid();
   if(calSel&&calSel!==d0)return h+dayAgenda(calSel)+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d0}">Back to upcoming</button>`;
@@ -652,7 +652,21 @@ const actions={
   editNote:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it,
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
-  editPlan:el=>{const it=el.dataset.id?get(el.dataset.id):null;
+  editTemple:el=>{const it=el.dataset.id?get(el.dataset.id):null,known=['NSA','RGM'];
+    const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Temple program',where:'NSA',date:el.dataset.date||today(),who:PEOPLE.join(','),prep:''};
+    openForm(it?'Edit temple program':'Temple program',[
+      {name:'title',label:'What',required:true,ph:'e.g. Sunday feast, Gaura Pūrṇimā'},
+      {name:'where',label:'Where',type:'select',options:['NSA','RGM','Somewhere else']},
+      {name:'placeOther',label:'Where else',ph:'Place or address',show:v=>v.where==='Somewhere else'},
+      {name:'date',label:'Date',type:'date',required:true},
+      {name:'start',label:'Starts (optional, sends a reminder 30 minutes before)',type:'time'},
+      {name:'end',label:'Ends (optional)',type:'time'},
+      {name:'who',label:"Who's going",type:'checks',options:PEOPLE},
+      {name:'prep',label:'To prepare (you get a reminder the evening before)',type:'checks',options:['Bring prasād','Giving a talk','Wear something specific','Bring something else']},
+      {name:'notes',label:'Notes',type:'textarea',ph:'e.g. Sweet rice for 40, talk on Bhagavad-gītā 2.13, wear white'}],vals,
+      v=>{const place=v.where==='Somewhere else'?(v.placeOther||'').trim():v.where;delete v.where;delete v.placeOther;
+        put({...(it||{}),id:it?it.id:uid(),type:'activity',kind:'Temple',temple:true,repeat:'Once',overnight:'No',...v,place,title:v.title.trim()})},it?()=>del(it.id):null)},
+  editPlan:el=>{const it=el.dataset.id?get(el.dataset.id):null;if(it&&it.temple)return actions.editTemple(el);
     const vals=it||{who:S.me||'',date:el.dataset.date||today(),repeat:'Once',kind:'Other',overnight:'No'};
     openForm(it?'Edit plan':'New plan',[
       {type:'hint',text:'Something you go to at a set time. For a job to get done, add a to-do instead.'},

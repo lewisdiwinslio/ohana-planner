@@ -273,7 +273,14 @@ export function dueNotifications(items, now, sent, secret) {
     const lead = mins(a.start) - now.min, k = 'p:' + a.id + '_' + d;
     if (lead > PLAN_LEAD_MIN || lead < -10 || sent.has(k)) continue;
     let people = list(a.who).filter(w => PEOPLE.includes(w)); if (!people.length) people = PEOPLE.filter(p => !away.includes(p));
-    out.push({ key: k, people, data: { title: `${a.title} at ${clock(a.start)}`, body: a.place || (lead > 0 ? `In ${lead} minutes` : 'Starting now'), tag: k } });
+    out.push({ key: k, people, data: { title: `${a.title} at ${clock(a.start)}`, body: [a.place, list(a.prep).join(', ')].filter(Boolean).join(' · ') || (lead > 0 ? `In ${lead} minutes` : 'Starting now'), tag: k } });
+  }
+  // Things to prepare: a reminder at 6 PM the evening before.
+  const tmr = ymd(new Date(parse(d).getTime() + 864e5));
+  if (now.min >= 18 * 60 && now.min < 18 * 60 + 30) for (const a of live.filter(i => i.type === 'activity' && i.prep && occursOn(i, tmr))) {
+    const k = 'prep:' + a.id + '_' + tmr; if (sent.has(k)) continue;
+    let people = list(a.who).filter(w => PEOPLE.includes(w)); if (!people.length) people = PEOPLE;
+    out.push({ key: k, people, data: { title: `Tomorrow: ${a.title}${a.start ? ' at ' + clock(a.start) : ''}`, body: [list(a.prep).join(', '), a.notes].filter(Boolean).join('. ').slice(0, 180), tag: k, url: '#away' } });
   }
   for (const t of live.filter(i => i.type === 'todo' && !i.done && i.due === d && i.time)) {
     const late = now.min - mins(t.time), k = 't:' + t.id + '_' + d + '_' + t.time;
