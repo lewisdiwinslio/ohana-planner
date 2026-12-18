@@ -76,7 +76,9 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 .search{font-size:17px;padding:12px 14px;margin-bottom:12px}
 .kindtag{font-size:11px;font-weight:700;color:var(--sub);text-transform:none;margin-right:6px}
 .fastday{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--coral);background:var(--alert);padding:2px 8px;border-radius:99px}
-.seg{margin-bottom:14px}
+.seg{display:flex;gap:0;margin-bottom:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:nowrap}
+.seg button{flex:1;border:0;border-radius:0;border-left:1px solid var(--line);padding:9px 4px}
+.seg button:first-child{border-left:0}
 .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--coral);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:2px}
 .chips button.on .cnt{background:#fff;color:var(--green)}
 </style>
@@ -89,7 +91,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
   <button data-action="tab" data-tab="meals">Meals</button>
   <button data-action="tab" data-tab="dogs">Routines</button>
   <button data-action="tab" data-tab="away">Plans</button>
-  <button data-action="tab" data-tab="todos">Home</button>
+  <button data-action="tab" data-tab="todos">Lists</button>
 </nav>
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
 <div id="toast" hidden></div>
@@ -104,7 +106,7 @@ const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Yard','Upkeep','Appointment','Other'];
 const FREQS=['Daily','Certain weekdays','Monthly','Every few weeks','Every few months','Yearly','Once'];
 const KIND_ICON={};
-const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'Home',settings:'Settings',search:'Search'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'Lists',settings:'Settings',search:'Search'};
 const LS='ohana.v1';
 const PUSH_URL='https://ohana-reminders.lewisdiwinslio.workers.dev';
 const main=document.getElementById('main');
@@ -277,7 +279,7 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(
   const msgs=all('msg').filter(m=>!m.done&&m.from!==S.me&&(m.to==='Both'||m.to===S.me));
   if(msgs.length)h+=section('Notes for you',msgs.sort((a,b)=>b.at-a.at).map(msgRow).join(''));
   const insAll=instances(d),doneN=insAll.filter(i=>get(i.lid)).length;
-  h+=`<h2>Routines today${insAll.length?`, ${doneN} of ${insAll.length} done`:''}</h2><div class="chips" style="flex-wrap:wrap">${['Everyone',...PEOPLE,'Dogs'].map(p=>`<button data-action="tfilter" data-v="${p}" class="${todayFilter===p?'on':''}">${p}</button>`).join('')}</div><div class="list">${dogRows(d)}</div>`;
+  h+=`<h2>Routines today${insAll.length?`, ${doneN} of ${insAll.length} done`:''}</h2><div class="list">${dogRows(d)}</div>`;
   const m=SLOTS.map(s=>{const it=get(mealId(d,s));return it&&it.text?`<button class="row" data-action="meal" data-date="${d}" data-slot="${s}"><span class="tag">${s}</span><span class="grow">${esc(it.text)}</span>${it.cook?`<span class="who">${esc(it.cook)}</span>`:''}</button>`:''}).join('');
   const pt=plansOn(d);if(pt.length)h+=section('Plans today',pt.map(a=>planRow(a,d)).join(''));
   const bills=all('bill').map(b=>({b,due:billDue(b)})).filter(x=>x.due&&daysTo(x.due)<=3).sort((a,b)=>a.due.localeCompare(b.due));
@@ -330,7 +332,7 @@ function vDogs(){const rs=routines();
   return h}
 
 function vAway(){const d0=today();
-  let h=`<div class="chips" style="flex-wrap:wrap">${['Everyone',...PEOPLE,'Dogs'].map(p=>`<button data-action="pfilter" data-v="${p}" class="${planFilter===p?'on':''}">${p}</button>`).join('')}</div>`;
+  let h='';
   h+=`<div class="quick"><button class="btn" style="flex:1" data-action="editPlan">+ Add a plan</button><button class="btn" style="flex:1;background:var(--card);color:var(--green);border:1px solid var(--line)" data-action="editAway">+ Time away</button></div>`;
   const gaps=sitterGaps(45);
   if(gaps.length)h+=`<div class="card alert"><b>Sitter needed for Nani & Chully</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
@@ -382,7 +384,6 @@ function vTodos(){let open=all('todo').filter(t=>!t.done);
   if(todoFilter!=='All')open=open.filter(t=>t.who===todoFilter||!t.who||t.who==='Either');
   open.sort(byDue);const done=all('todo').filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,15);
   let h=`<form class="quick" data-form="todo"><input name="text" placeholder="Add a to-do" aria-label="To-do" style="flex-basis:100%"><select name="who" aria-label="Who">${['Either',...PEOPLE].map(p=>`<option ${p===(S.me||'Either')?'selected':''}>${p}</option>`).join('')}</select><input type="date" name="due" aria-label="Due date"><button>Add</button></form>`;
-  h+=`<div class="chips">${['All',...PEOPLE].map(p=>`<button data-action="filter" data-v="${p}" class="${todoFilter===p?'on':''}">${p==='All'?'Everything':p+"'s"}</button>`).join('')}</div>`;
   h+=open.length?`<div class="list">${open.map(todoRow).join('')}</div>`:'<p class="empty">All clear.</p>';
   if(done.length){h+=`<button class="link" data-action="toggleDone">${showDone?'Hide':'Show'} done (${done.length})</button>`;
     if(showDone)h+=`<div class="list">${done.map(todoRow).join('')}</div>`}
