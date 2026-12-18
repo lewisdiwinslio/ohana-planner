@@ -22,6 +22,7 @@ h2{font-size:14px;font-weight:700;color:var(--sub);margin:24px 4px 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
 .card.warn{background:var(--warn);border-color:transparent}.card.alert{background:var(--alert);border-color:transparent;color:var(--coral)}.card.note{background:var(--note);border-color:transparent}
 .card label.check{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:15px}.card label.check input{width:20px;height:20px}
+.careline{font-size:15px;line-height:1.45;padding:3px 0;color:var(--ink)}.careline b{font-weight:600}
 .card.tap{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.card.alert.tap{color:var(--coral)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -90,8 +91,9 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 <main id="main"></main>
 <nav id="tabs">
   <button data-action="tab" data-tab="today">Today</button>
+  <button data-action="tab" data-tab="dogs">Dogs</button>
   <button data-action="tab" data-tab="meals">Meals</button>
-  <button data-action="tab" data-tab="dogs">Routines</button>
+  <button data-action="tab" data-tab="routines">Routines</button>
   <button data-action="tab" data-tab="away">Plans</button>
   <button data-action="tab" data-tab="todos">Lists</button>
 </nav>
@@ -108,7 +110,7 @@ const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Yard','Upkeep','Appointment','Other'];
 const FREQS=['Daily','Certain weekdays','Monthly','Every few weeks','Every few months','Yearly','Once'];
 const KIND_ICON={};
-const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'Lists',settings:'Settings',search:'Search'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Dogs',routines:'Routines',away:'Plans',todos:'Lists',settings:'Settings',search:'Search'};
 const LS='ohana.v1';
 const PUSH_URL='https://ohana-reminders.lewisdiwinslio.workers.dev';
 const main=document.getElementById('main');
@@ -157,6 +159,34 @@ function returnChoices(a,d){const dogs=a.person==='Both dogs'?DOGS:[a.person],ou
 function awayOn(d){const p=awayItems(d).map(a=>a.person).filter(x=>PEOPLE.includes(x));
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)).forEach(a=>list(a.who).forEach(w=>{if(PEOPLE.includes(w))p.push(w)}));
   return [...new Set(p)]}
+/* ---------- let out / fed ---------- */
+const CARE={out:'Let out',fed:'Fed'};
+const nowMin=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));if(m<1)return 'just now';if(m<60)return m+' min ago';if(m<1440){const h=Math.floor(m/60),r=m%60;return h+' hr'+(r?' '+r+' min':'')+' ago'}const dd=Math.floor(m/1440);return dd+(dd>1?' days':' day')+' ago'};
+// Every time a dog was let out or fed: logged with the buttons, or a walk or feeding routine ticked off.
+function careEvents(kind){const ev=all('care').filter(c=>c.kind===kind).map(c=>({at:c.at,dogs:list(c.dogs),by:c.by,note:c.note,id:c.id}));
+  const rk=kind==='fed'?'Feeding':'Walk',byId={};routines().forEach(t=>byId[t.id]=t);
+  all('doglog').forEach(l=>{const t=byId[l.taskId];if(!t||t.kind!==rk||!isDog(t.for)||l.care)return;ev.push({at:l.at,dogs:t.for==='Both dogs'?DOGS:[t.for],by:l.by,note:t.title,lid:l.id})});
+  return ev.filter(e=>e.at).sort((a,b)=>b.at-a.at)}
+function lastLine(e){const dd=ymd(new Date(e.at));return `${dd===today()?'':dd===ymd(addDays(new Date(),-1))?'yesterday ':fmt(dd)+' '}${timeTxt(e.at)}, ${ago(e.at)}${e.by?' by '+e.by:''}${e.note?'. '+e.note:''}`}
+function careLine(kind){const ev=careEvents(kind),last=DOGS.map(x=>ev.find(e=>e.dogs.includes(x)));
+  if(!last.some(Boolean))return `<b>${CARE[kind]}:</b> not logged yet`;
+  if(last.every(e=>e===last[0]))return `<b>${CARE[kind]}</b> ${esc(lastLine(last[0]))}`;
+  return `<b>${CARE[kind]}</b><br>`+DOGS.map((x,i)=>`${esc(x)}: ${last[i]?esc(lastLine(last[i])):'not logged yet'}`).join('<br>')}
+function careCard(){const d=today(),home=DOGS.filter(x=>!dogAwayAt(x,d,nowMin(),false));
+  if(!home.length)return '';
+  return `<div class="card"><div class="quick" style="margin:0 0 10px"><button class="btn" style="flex:1" data-action="care" data-v="out">Let out</button><button class="btn" style="flex:1" data-action="care" data-v="fed">Fed</button></div>
+  <div class="careline">${careLine('out')}</div><div class="careline">${careLine('fed')}</div></div>`}
+function careHistory(){const ev=[...careEvents('out').map(e=>({...e,k:'out'})),...careEvents('fed').map(e=>({...e,k:'fed'}))].sort((a,b)=>b.at-a.at).filter(e=>e.id).slice(0,10);
+  if(!ev.length)return '';
+  return section('Let out & fed',ev.map(e=>`<button class="row" data-action="care" data-id="${e.id}"><span class="grow"><b>${CARE[e.k]}</b> · ${esc(e.dogs.length===DOGS.length?DOGS.join(' & '):e.dogs.join(', '))}<span class="sub">${esc(lastLine(e))}</span></span></button>`).join(''))}
+function saveCare(kind,v,it){const at=new Date(v.date+'T'+(v.time||'00:00')).getTime(),dogs=list(v.dogs);if(!dogs.length){toast('Pick at least one dog');return false}if(at>Date.now()+5*60000){toast("That time hasn't happened yet");return false}
+  const c={...(it||{}),id:it?it.id:uid(),type:'care',kind,dogs:dogs.join(','),at,by:it?it.by:S.me,note:v.note||''};const out=[c];let ticked='';
+  if(kind==='fed'&&!it){const m=new Date(at).getHours()*60+new Date(at).getMinutes();
+    const cand=instances(v.date).filter(i=>i.t.kind==='Feeding'&&!get(i.lid)&&(i.t.for==='Both dogs'?DOGS.every(x=>dogs.includes(x)):dogs.includes(i.t.for)))
+      .map(i=>({...i,m:hm2m((i.t.times.length===1&&i.t.at)||DEFAULT_TIME[i.time]||'09:00')})).sort((a,b)=>Math.abs(a.m-m)-Math.abs(b.m-m));
+    const pick=cand[0];if(pick&&Math.abs(pick.m-m)<=300){out.push({id:pick.lid,type:'doglog',taskId:pick.t.id,date:v.date,time:pick.time,by:S.me,at,care:c.id});ticked=pick.t.title}}
+  put(...out);toast(ticked?`Saved. ${ticked} ticked off.`:'Saved');return true}
 /* ---------- plans / activities ---------- */
 const PLAN_KINDS=['Temple','Dog park','Class','Work','Trip','Social','Exercise','Errand','Appointment','Other'];
 const PLAN_ICON={};
@@ -264,7 +294,7 @@ function yearsTxt(a,d){if(a.yearly!=='Yes'||!a.date)return '';const y=parse(d).g
 let tab='today',weekStart=mondayOf(new Date()),showDone=false,todoFilter='All',todayFilter='Everyone',planFilter='Everyone';
 const section=(title,inner)=>`<h2>${esc(title)}</h2><div class="list">${inner}</div>`;
 
-function dogRows(d){let ins=instances(d);
+function dogRows(d,only){let ins=instances(d);if(only)ins=ins.filter(i=>only(i.t));
   if(todayFilter!=='Everyone')ins=ins.filter(i=>{if(todayFilter==='Dogs')return isDog(i.t.for);if(isPerson(i.t.for))return i.t.for===todayFilter;const w=whoFor(i.t,d);return w.startsWith(todayFilter)||w==='Either'});
   if(!ins.length)return '<p class="empty" style="padding:6px 8px">Nothing scheduled.</p>';
   return ins.map(({t,time,lid})=>{const log=get(lid),who=whoFor(t,d);
@@ -306,6 +336,7 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(
   const msgs=all('msg').filter(m=>!m.done&&m.from!==S.me&&(m.to==='Both'||m.to===S.me));
   if(msgs.length)h+=section('Notes for you',msgs.sort((a,b)=>b.at-a.at).map(msgRow).join(''));
   const insAll=instances(d),doneN=insAll.filter(i=>get(i.lid)).length;
+  h+=careCard();
   h+=`<h2>Routines today${insAll.length?`, ${doneN} of ${insAll.length} done`:''}</h2><div class="list">${dogRows(d)}</div>`;
   const m=SLOTS.map(s=>{const it=get(mealId(d,s));return it&&it.text?`<button class="row" data-action="meal" data-date="${d}" data-slot="${s}"><span class="tag">${s}</span><span class="grow">${esc(it.text)}</span>${it.cook?`<span class="who">${esc(it.cook)}</span>`:''}</button>`:''}).join('');
   const pt=plansOn(d);if(pt.length)h+=section('Plans today',pt.map(a=>planRow(a,d)).join(''));
@@ -343,19 +374,30 @@ const pet=n=>get('pet_'+n)||{id:'pet_'+n,type:'pet',name:n};
 function ageTxt(b){if(!b)return '';const x=parse(b),n=new Date();let y=n.getFullYear()-x.getFullYear(),m=n.getMonth()-x.getMonth();if(n.getDate()<x.getDate())m--;if(m<0){y--;m+=12}return y>0?`${y} yr${y>1?'s':''}`:`${m} mo`}
 const vaxDue=()=>all('vax').filter(v=>v.due).sort((a,b)=>a.due.localeCompare(b.due));
 function vaxRow(v){const n=daysTo(v.due);return `<button class="row" data-action="editVax" data-id="${v.id}"><span class="grow"><b>${esc(v.dog)}: ${esc(v.name)}</b><span class="sub" style="${n<0?'color:var(--coral)':''}">${n<0?'Overdue since '+fmt(v.due):n===0?'Due today':'Due '+fmt(v.due)+(n<=60?`, in ${n} days`:'')}${v.given?', last done '+fmt(v.given):''}</span></span></button>`}
-function vDogs(){const rs=routines();
-  let h=section('Dog profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||[p.vet?'Vet: '+p.vet:'',p.microchip?'Microchip on file':'',p.notes].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
-  const vx=vaxDue();h+=section('Shots, licenses & checkups',vx.map(vaxRow).join('')+`<button class="add" data-action="editVax">+ Add one</button>`);
-  h+=`<p class="empty">Walks, meals, medications, activities and chores, for any of you or the dogs. Tap one to edit it.</p>`;
-  FOR.forEach(f=>{const g=rs.filter(t=>t.for===f).sort(bySlot);if(!g.length)return;
+function routineGroups(rs,fors,forDefault){let h='';
+  fors.forEach(f=>{const g=rs.filter(t=>t.for===f).sort(bySlot);if(!g.length)return;
     h+=section(f==='Both dogs'?DOGS.join(' & '):f,g.map(t=>`<button class="row" data-action="editTask" data-id="${t.id}"><span class="grow"><b>${esc(t.title)}</b><span class="sub">${esc(freqTxt(t))} · ${esc(t.at?fmtClock(t.at):t.times.join(', '))}${t.details?' · '+esc(t.details):''}</span></span>${isPerson(t.for)?'':`<span class="who">${esc(t.who||'Either')}</span>`}</button>`).join(''))});
-  h+=`<button class="btn" style="width:100%;margin-top:14px" data-action="editTask">+ Add a routine</button>`;
-  let rows='';for(let i=1;i<=7;i++){const d=ymd(addDays(new Date(),-i));const ins=instances(d);if(!ins.length)continue;
+  return h+`<button class="btn" style="width:100%;margin-top:14px" data-action="editTask" data-for="${forDefault}">+ Add a routine</button>`}
+function pastWeek(only){let rows='';for(let i=1;i<=7;i++){const d=ymd(addDays(new Date(),-i));const ins=instances(d).filter(x=>only(x.t));if(!ins.length)continue;
     const missed=ins.filter(x=>!get(x.lid));
     rows+=`<div class="row"><span class="grow">${fmt(d)}${missed.length?`<span class="sub">Not checked: ${esc(missed.map(x=>x.t.title+(x.t.times.length>1?' ('+x.time+')':'')).join(', '))}</span>`:''}</span><span class="who ${missed.length?'sitter':''}">${ins.length-missed.length}/${ins.length}</span></div>`}
-  h+=section('Past week',rows||'<p class="empty" style="padding:6px 8px">No history yet.</p>');
+  return section('Past week',rows||'<p class="empty" style="padding:6px 8px">No history yet.</p>')}
+function vDogs(){const rs=routines();
+  let h=`<p class="empty">Meds, exercise, chores and upkeep for the two of you and the house. The dogs' routines are on the Dogs tab.</p>`;
+  h+=routineGroups(rs,FOR.filter(f=>!isDog(f)),S.me||'Household');
+  h+=pastWeek(t=>!isDog(t.for));
+  return h}
+function vPets(){const rs=routines(),d=today();
+  let h=careCard();
+  const ins=instances(d).filter(i=>isDog(i.t.for)),done=ins.filter(i=>get(i.lid)).length;
+  h+=`<h2>Today${ins.length?`, ${done} of ${ins.length} done`:''}</h2><div class="list">${dogRows(d,t=>isDog(t.for))}</div>`;
+  h+=careHistory();
+  h+=section('Profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||[p.vet?'Vet: '+p.vet:'',p.microchip?'Microchip on file':'',p.notes].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
+  const vx=vaxDue();h+=section('Shots, licenses & checkups',vx.map(vaxRow).join('')+`<button class="add" data-action="editVax">+ Add one</button>`);
+  h+=`<h2>Routines</h2>`+routineGroups(rs,['Both dogs',...DOGS],'Both dogs');
   const notes=all('dognote').sort((a,b)=>b.date.localeCompare(a.date));
-  h+=section('Notes, vet & doctor visits',notes.map(n=>`<button class="row" data-action="editNote" data-id="${n.id}"><span class="grow"><b>${esc(n.dog==='Both'?'Both dogs':n.dog)}</b> · ${fmt(n.date)}<span class="sub">${esc(n.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote">+ Add a note</button>`);
+  h+=section('Notes & vet visits',notes.map(n=>`<button class="row" data-action="editNote" data-id="${n.id}"><span class="grow"><b>${esc(n.dog==='Both'?'Both dogs':n.dog)}</b> · ${fmt(n.date)}<span class="sub">${esc(n.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote">+ Add a note</button>`);
+  h+=pastWeek(t=>isDog(t.for));
   return h}
 
 function vAway(){const d0=today();
@@ -484,7 +526,7 @@ async function pushTest(){try{const r=await (await fetch(PUSH_URL+'/test',{metho
 function render(){
   document.getElementById('title').textContent=TITLES[tab];
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  main.innerHTML=({today:vToday,meals:vMeals,dogs:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
+  main.innerHTML=({today:vToday,meals:vMeals,dogs:vPets,routines:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
 }
 
 /* ---------- forms ---------- */
@@ -505,7 +547,7 @@ function openForm(title,fields,vals,onSave,onDelete){vals=vals||{};
   const read=()=>{const fd=new FormData(form),o=Object.fromEntries(fd);fields.filter(f=>f.type==='checks').forEach(f=>o[f.name]=fd.getAll(f.name).join(','));return o};
   const vis=()=>{const v=read();fields.forEach(f=>{if(f.show)form.querySelector(`[data-name="${f.name}"]`).hidden=!f.show(v)})};
   vis();form.oninput=vis;form.onchange=vis;
-  form.onsubmit=e=>{e.preventDefault();const v=read();fields.forEach(f=>{if(f.show&&!f.show(v))v[f.name]=''});const miss=fields.find(f=>f.required&&(!f.show||f.show(v))&&!String(v[f.name]||'').trim());if(miss){toast(miss.label+' is needed');return}closeForm();onSave(v)};
+  form.onsubmit=e=>{e.preventDefault();const v=read();fields.forEach(f=>{if(f.show&&!f.show(v))v[f.name]=''});const miss=fields.find(f=>f.required&&(!f.show||f.show(v))&&!String(v[f.name]||'').trim());if(miss){toast(miss.label+' is needed');return}if(onSave(v)===false)return;closeForm()};
   form.onclick=e=>{const x=e.target.dataset.x;if(x==='cancel')closeForm();if(x==='del'&&confirm('Delete this?')){closeForm();onDelete()}};
   if(sheet.hidden&&!formHist){history.pushState({form:1},'');formHist=true}
   sheet.hidden=false;
@@ -515,6 +557,11 @@ function groceryItems(text){const have=new Set(all('grocery').filter(g=>!g.done)
   return splitList(text).filter(t=>{const k=t.toLowerCase();if(have.has(k))return false;have.add(k);return true}).map((t,i)=>({id:uid()+i,type:'grocery',text:t,done:false,by:S.me,createdAt:Date.now()+i}))}
 
 const actions={
+  care:el=>{const it=el.dataset.id?get(el.dataset.id):null,kind=it?it.kind:el.dataset.v,n=new Date(),t=it?new Date(it.at):n;
+    const hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');
+    openForm(it?'Edit: '+CARE[kind]:CARE[kind],[{name:'dogs',label:'Which dogs',type:'checks',options:DOGS},{name:'time',label:'Time',type:'time',required:true},{name:'date',label:'Date',type:'date',required:true},{name:'note',label:'Note (optional)',ph:kind==='fed'?'e.g. Half portion, skipped the rice':'e.g. Pooped, quick pee only'}],
+      {dogs:it?it.dogs:DOGS.filter(x=>!dogAwayAt(x,today(),nowMin(),false)).join(',')||DOGS.join(','),time:hm(t),date:ymd(t),note:it?it.note:''},
+      v=>saveCare(kind,v,it),it?()=>{del(it.id);all('doglog').filter(l=>l.care===it.id).forEach(l=>del(l.id))}:null)},
   returnSave:el=>{const a=get(el.dataset.id);if(!a)return;const keep=[...el.closest('.card').querySelectorAll('input[data-key]')].filter(x=>x.checked).map(x=>x.dataset.key);put({...a,keep});toast('Saved')},
   returnReset:el=>{const a=get(el.dataset.id);if(!a)return;const b={...a};delete b.keep;put(b)},
   tab:el=>{tab=el.dataset.tab;closeForm();render();scrollTo(0,0)},
@@ -535,7 +582,7 @@ const actions={
     const text=`Here is our meal plan for the week and our grocery list. We live in Keaʻau on Hawaiʻi Island. Please suggest meals for the empty slots and give back a combined grocery list grouped by store section.\n\nMeals:\n${lines.join('\n')}\n\nGrocery list:\n${all('grocery').filter(g=>!g.done).map(g=>'- '+g.text).join('\n')||'(empty)'}`;
     try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into Claude.')}catch(e){prompt('Copy this for Claude:',text)}},
   editTask:el=>{const raw=el.dataset.id?get(el.dataset.id):null,it=raw?norm(raw):null;
-    const vals=it?{...it,times:it.times.join(','),weekdays:it.weekdays.join(',')}:{for:'Both dogs',times:'Morning',weekdays:''};
+    const vals=it?{...it,times:it.times.join(','),weekdays:it.weekdays.join(',')}:{for:el.dataset.for||S.me||'Household',times:'Morning',weekdays:''};
     openForm(it?'Edit routine':'New routine',[
       {name:'title',label:'What',required:true,ph:'e.g. Evening walk, Thyroid pill, Yoga class'},
       {name:'for',label:'For',type:'select',options:FOR},
@@ -657,6 +704,7 @@ function cleanup(){const now=Date.now();if(S.cleanedAt&&now-S.cleanedAt<30*864e5
   const yearAgo=ymd(addDays(new Date(),-400)),q90=now-90*864e5,old=[];
   Object.values(S.items).forEach(i=>{if(i.deleted)return;
     if((i.type==='doglog'||i.type==='billpaid')&&i.date&&i.date<yearAgo)old.push(i);
+    else if(i.type==='care'&&i.at&&ymd(new Date(i.at))<yearAgo)old.push(i);
     else if(i.type==='meal'&&i.date&&i.date<yearAgo)old.push(i);
     else if((i.type==='msg'||i.type==='grocery')&&i.done&&(i.updatedAt||now)<q90||(i.type==='todo'&&i.done&&!i.repeat&&(i.doneAt||i.updatedAt||now)<q90))old.push(i)});
   old.forEach(i=>stage({...i,deleted:true}));
