@@ -65,6 +65,8 @@ main.withfab{padding-bottom:84px}
 details.fold{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 14px 8px}details.fold>summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:var(--ink)}
 .foldrow{color:var(--sub);font-size:14px;justify-content:center;width:100%;background:none;border:0;font:inherit;cursor:pointer}
 .kv{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-of-type{border-bottom:0}.kv span:first-child{color:var(--sub);min-width:84px}.kv span:last-child{flex:1;white-space:pre-wrap}
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.hero{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin:4px 0 6px;background:var(--line)}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .addslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.addslots:empty{display:none}.addslots button{border:1px dashed var(--line);background:none;color:var(--green);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
@@ -420,6 +422,7 @@ function vDogs(){const rs=routines();
   const pn=all('dognote').filter(x=>!DOGS.includes(x.dog)&&x.dog!=='Both').sort((a,b)=>b.date.localeCompare(a.date));
   h+=section('Doctor visits & notes',pn.map(x=>`<button class="row" data-action="editNote" data-id="${x.id}"><span class="grow"><b>${esc(x.dog)}</b> · ${fmt(x.date)}<span class="sub">${esc(x.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote" data-dog="${S.me||PEOPLE[0]}">+ Add a note</button>`);
   return h}
+const PET_PHOTO={Nani:'img/nani',Chully:'img/chully'};
 const PET_FIELDS=[['breed','Breed'],['birthday','Birthday'],['weight','Weight'],['microchip','Microchip'],['vet','Vet'],['meds','Meds'],['allergies','Allergies'],['food','Food'],['notes','Notes']];
 function petSummary(n){const p=pet(n),v=all('vax').filter(x=>x.dog===n&&x.due).sort((a,b)=>a.due.localeCompare(b.due))[0];
   const bits=[[p.breed,ageTxt(p.birthday)].filter(Boolean).join(', ')];if(v)bits.push(`${v.name} ${daysTo(v.due)<0?'overdue':'due '+fmt(v.due)}`);
@@ -428,7 +431,7 @@ function vPets(){const rs=routines(),d=today();
   let h=careCard();
   const ins=instances(d).filter(i=>isDog(i.t.for)),done=ins.filter(i=>get(i.lid)).length;
   if(ins.length)h+=`<h2>Today, ${done} of ${ins.length} done</h2><div class="list">${dogRows(d,t=>isDog(t.for))}</div>`;
-  h+=section('Nani & Chully'.replace('Nani & Chully',DOGS.join(' & ')),DOGS.map(n=>{const late=all('vax').some(x=>x.dog===n&&x.due&&daysTo(x.due)<0);return `<button class="row" data-action="openDog" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub" style="${late?'color:var(--coral)':''}">${esc(petSummary(n))}</span></span><span class="sub">›</span></button>`}).join(''));
+  h+=section('Nani & Chully'.replace('Nani & Chully',DOGS.join(' & ')),DOGS.map(n=>{const late=all('vax').some(x=>x.dog===n&&x.due&&daysTo(x.due)<0);return `<button class="row" data-action="openDog" data-v="${n}">${PET_PHOTO[n]?`<img class="avatar" src="${PET_PHOTO[n]}-sq.jpg" alt="">`:''}<span class="grow"><b>${esc(n)}</b><span class="sub" style="${late?'color:var(--coral)':''}">${esc(petSummary(n))}</span></span><span class="sub">›</span></button>`}).join(''));
   const dr=rs.filter(t=>isDog(t.for));
   h+=showDogRt?`<h2>All dog routines</h2>`+routineGroups(rs,['Both dogs',...DOGS],'Both dogs')+`<button class="link" data-action="dogRt">Done editing</button>`:`<button class="card tap" data-action="dogRt"><b>Edit routines</b><span class="sub">${dr.length?esc(dr.map(t=>t.title).join(', ')):'Add walks, meals, meds and grooming'}</span></button>`;
   const hist=careHistory();if(hist)h+=`<details class="fold"><summary>Let out & fed history</summary>${hist.replace(/<h2>[^<]*<\/h2>/,'')}</details>`;
@@ -436,7 +439,8 @@ function vPets(){const rs=routines(),d=today();
   return h}
 function vDog(){const n=petSel,p=pet(n);
   const rows=PET_FIELDS.filter(([k])=>p[k]).map(([k,l])=>`<div class="kv"><span>${l}</span><span>${esc(k==='birthday'?fmt(p[k])+(ageTxt(p[k])?', '+ageTxt(p[k]):''):k==='weight'?p[k]+' lb':p[k])}</span></div>`).join('');
-  let h=`<div class="card">${rows||'<span class="sub">No details yet.</span>'}<button class="btn" style="width:100%;margin-top:10px" data-action="editPet" data-v="${n}">Edit profile</button></div>`;
+  let h=PET_PHOTO[n]?`<img class="hero" src="${PET_PHOTO[n]}.jpg" alt="${esc(n)}">`:'';
+  h+=`<div class="card">${rows||'<span class="sub">No details yet.</span>'}<button class="btn" style="width:100%;margin-top:10px" data-action="editPet" data-v="${n}">Edit profile</button></div>`;
   const vx=all('vax').filter(x=>x.dog===n).sort((a,b)=>String(a.due||'9999').localeCompare(b.due||'9999'));
   h+=section('Shots, licenses & checkups',vx.map(v=>vaxRow(v,true)).join('')+`<button class="add" data-action="editVax" data-dog="${n}">+ Add one</button>`);
   const notes=all('dognote').filter(x=>x.dog===n||x.dog==='Both').sort((a,b)=>b.date.localeCompare(a.date));
