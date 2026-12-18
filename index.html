@@ -422,7 +422,7 @@ function dogRows(d,only){let all_=instances(d);if(only)all_=all_.filter(i=>only(
     ${who==='Either'||who===t.for?'':`<span class="who ${/Sitter|Nobody/.test(who)?'sitter':''}">${esc(who)}</span>`}</label>`};
   const open=ins.filter(i=>!get(i.lid)),done=ins.filter(i=>get(i.lid));
   let h=open.length?open.map(row).join(''):'<p class="empty" style="padding:6px 8px">All done.</p>';
-  if(skipped.length)h+=`<details class="donefold"><summary class="row foldrow">${skipped.length} skipped</summary><div>${skipped.map(i=>`<button class="row" data-action="unskip" data-lid="${i.lid}"><span class="tag">${esc(i.t.at?fmtClock(i.t.at):i.time==='Any time'?'Anytime':i.time)}</span><span class="grow"><b>${esc(i.t.title)}</b><span class="sub">Skipped. Tap to bring it back.</span></span></button>`).join('')}</div></details>`;
+  if(skipped.length)h+=`<details class="donefold"><summary class="row foldrow">Skipped today (${skipped.length}) · tap to bring back</summary><div>${skipped.map(i=>`<button class="row" data-action="unskip" data-lid="${i.lid}"><span class="tag">${esc(i.t.at?fmtClock(i.t.at):i.time==='Any time'?'Anytime':i.time)}</span><span class="grow"><b>${esc(i.t.title)}</b><span class="sub">Skipped. Tap to bring it back.</span></span></button>`).join('')}</div></details>`;
   if(done.length)h+=`<details class="donefold" data-fold="done" ${showDoneRt?'open':''}><summary class="row foldrow">${done.length} done</summary><div>${done.map(row).join('')}</div></details>`;
   return h}
 const fmtClock=s=>{const[h,m]=s.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
@@ -542,7 +542,7 @@ function vDog(){const n=petSel,p=pet(n);
 /* ---------- calendar ---------- */
 function annivOn(a,d){if(!a.date)return false;if(a.yearly!=='Yes')return a.date===d;return d>=a.date&&d.slice(5)===a.date.slice(5)}
 function billOn(b,d){return repeatsOn(b,d)&&!(b.freq==='Monthly'&&b.start&&d<b.start)}
-function dayItems(d){return {fast:fastOn(d),brk:brkOn(d),away:awayItems(d),plans:plansOn(d),
+function dayItems(d){return {fast:fastOn(d),brk:brkOn(d),away:awayItems(d).filter(a=>!homeBy(a,d)),plans:plansOn(d),
   todos:all('todo').filter(t=>!t.done&&t.due===d).sort(byDue),bills:all('bill').filter(b=>billOn(b,d)),
   dates:all('anniv').filter(a=>annivOn(a,d)),vax:all('vax').filter(v=>v.due===d)}}
 function calGrid(){const y=calMonth.getFullYear(),mo=calMonth.getMonth(),first=new Date(y,mo,1),start=addDays(first,-first.getDay()),t=today(),sel=calSel||t;
@@ -949,7 +949,7 @@ function swipeDo(el){const k=el.dataset.swipe,id=el.dataset.id;try{localStorage.
   if(k==='rt'){const lid=el.dataset.lid,t=get(id);put({id:lid,type:'doglog',taskId:id,date:el.dataset.date,time:el.dataset.time,skipped:true,by:S.me,at:Date.now()});toast(`${t?t.title:'Routine'} skipped for today`,()=>del(lid))}
   else if(k==='plan'){const a=get(id);if(!a)return;const prev={...a};put({...a,skip:[...list(a.skip),el.dataset.date].join(',')});toast(`${a.title} skipped on ${fmt(el.dataset.date)}`,()=>put(prev))}
   else if(k==='away'){const a=get(id);if(!a)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
-    put({...a,home:today(),to:today(),back:a.to===today()&&a.back&&a.back<hm?a.back:hm});toast(`${awayName(a)} ${a.person==='Both dogs'?'are':'is'} home`,()=>put({...a}))}
+    const b={...a,home:today(),to:today(),back:a.to===today()&&a.back&&a.back<hm?a.back:hm};delete b.keep;put(b);toast(`${awayName(a)} ${a.person==='Both dogs'?'are':'is'} home`,()=>put({...a}))}
   else if(k==='todo'){const t=get(id);if(!t)return;del(id);toast('To-do deleted',()=>put({...t,deleted:false}))}
   else if(k==='msg'){const m=get(id);if(!m)return;put({...m,done:true});toast('Note cleared',()=>put({...m}))}
 }
