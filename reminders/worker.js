@@ -168,7 +168,7 @@ function dogsAwayOn(items, d) {
 function dogAwayAt(items, dog, d, m, anyTime, key) {
   return items.some(a => { if (a.type !== 'away' || !(a.from <= d && d <= (a.to || a.from)) || (a.home && a.home < d)) return false;
     if (!(a.person === dog || (a.person === 'Both dogs' && DOGS.includes(dog)))) return false;
-    if (key && d === (a.to || a.from) && Array.isArray(a.keep)) return !a.keep.includes(key);
+    if (key && d === (a.to || a.from) && Array.isArray(a.keep) && !a.home) return !a.keep.includes(key);
     const last = a.to || a.from, s = d === a.from && a.leave ? mins(a.leave) : 0, e = d === last ? (a.back ? mins(a.back) : a.from !== last ? 720 : 1440) : 1440; // no return time: assume midday
     return anyTime ? s === 0 && e === 1440 : m >= s && m < e; });
 }

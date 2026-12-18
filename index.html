@@ -262,7 +262,7 @@ const DEFAULT_TIME={Morning:'08:00',Midday:'12:00',Afternoon:'15:00',Evening:'18
 const hm2m=hm=>{const[h,m]=String(hm).split(':').map(Number);return h*60+(m||0)};
 // Is this dog away on day d at minute m? With anyTime, only if away the whole day.
 function dogAwayAt(dog,d,m,anyTime,key){return awayItems(d).some(a=>{if(!(a.person===dog||(a.person==='Both dogs'&&DOGS.includes(dog))))return false;
-  if(key&&d===(a.to||a.from)&&Array.isArray(a.keep))return !a.keep.includes(key);
+  if(key&&d===(a.to||a.from)&&Array.isArray(a.keep)&&!a.home)return !a.keep.includes(key);
   const last=a.to||a.from,s=d===a.from&&a.leave?hm2m(a.leave):0,e=d===last?(a.back?hm2m(a.back):a.from!==last?720:1440):1440;return anyTime?s===0&&e===1440:m>=s&&m<e})}
 function pausedOn(t,d,time){const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00'),any=time==='Any time'&&!(!multi&&t.at);
   const dogs=t.for==='Both dogs'?DOGS:DOGS.includes(t.for)?[t.for]:[];return dogs.length>0&&dogs.every(x=>dogAwayAt(x,d,m,any,t.id+'|'+time))}
