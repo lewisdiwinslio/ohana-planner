@@ -141,7 +141,7 @@ body.zen .skyhero{position:absolute;top:0;left:0;right:0;height:min(62vw,430px);
 body.zen .skyhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(238,245,242,.35) 70%,rgba(238,245,242,.6))}
 @media (prefers-color-scheme:dark){body.zen .skyhero::after{background:linear-gradient(180deg,rgba(8,24,28,.45),rgba(11,29,33,.6) 70%,rgba(11,29,33,.8))}}
 body:not(.zen) .skyhero{display:none}
-body.zen .hello,body.zen .dateline{text-shadow:0 1px 14px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.6)}body.zen .dateline .date{color:var(--ink);opacity:.75}
+body.zen .weeknav b,body.zen .hello,body.zen .dateline{text-shadow:0 1px 14px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.6)}body.zen .dateline .date{color:var(--ink);opacity:.75}
 @media (prefers-color-scheme:dark){body.zen .hello,body.zen .dateline{text-shadow:0 1px 14px rgba(0,0,0,.6)}body.zen .dateline .date{color:var(--ink)}}
 body.zen header{background:transparent;border-bottom:0;-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
 body.zen header h1{font-size:27px;font-weight:500;letter-spacing:-.02em}
@@ -648,7 +648,7 @@ function vSettings(){
   <span class="sub" style="margin-top:8px">${S.url?(S.lastSync?'Last synced '+new Date(S.lastSync).toLocaleString():'Not synced yet'):'Not set up: everything stays on this phone only.'}${S.queue.length?' · '+S.queue.length+' change(s) waiting':''}</span>${S.lastSync?'<button class="link" data-action="editSync">Done</button>':''}</div>`}
   <h2>Reminders</h2><div class="card" id="remcard">${remCard()}</div>
   <h2>Backup</h2><div class="card"><div class="quick" style="margin:0"><button class="btn" style="flex:1" data-action="export">Download a backup</button><button class="btn" style="flex:1;background:var(--soft);color:var(--green)" data-action="restore">Restore a backup</button></div><span class="sub" style="margin-top:8px">Restoring adds back anything in the backup file. It doesn't delete what's already here.</span></div>
-  ${document.body.classList.contains('zen')?'<p class="empty" style="font-size:12px;margin-top:18px">Header photo by Raiatea Arcuri.</p>':''}`}
+  ${document.body.classList.contains('zen')?'<p class="empty" style="font-size:12px;margin-top:18px">Header photos by Raiatea Arcuri.</p>':''}`}
 
 /* ---------- reminders (Web Push) ---------- */
 const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
@@ -683,9 +683,17 @@ async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const
 async function pushTest(){try{const r=await (await fetch(PUSH_URL+'/test',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,person:S.me})})).json();
   if(!r.sent)toast('Test didn\'t reach this phone yet. Try again in a moment.')}catch(e){toast('Couldn\'t reach the reminders service')}}
 
+// Header photos (Raiatea Arcuri). Today changes daily; each other screen keeps its own.
+const SKIES=['sky','sky2','sky3','sky4','sky5','sky6','sky7'],SKY_TAB={dogs:'sky4',meals:'sky2',todos:'sky7',away:'sky5',pet:'sky6',settings:'sky',search:'sky'};
+function setSky(){const el=document.querySelector('.skyhero');if(!el)return;
+  const doy=Math.floor((parse(today())-new Date(parse(today()).getFullYear(),0,0))/864e5);
+  const n=tab==='today'?SKIES[doy%SKIES.length]:SKY_TAB[tab]||'sky',url=`url(img/${n}.jpg)`;
+  if(el.dataset.n===n)return;const first=!el.dataset.n;el.dataset.n=n;el.style.backgroundImage=url;
+  if(!first&&!calm.matches)el.animate({opacity:[0,1]},{duration:420,easing:'ease-out'})}
 function render(){
   document.getElementById('title').textContent=tab==='pet'?petSel:tab==='today'&&document.body.classList.contains('zen')?'ʻOhana':TITLES[tab];
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  setSky();
   document.getElementById('addfab').hidden=tab!=='today';main.classList.toggle('withfab',tab==='today');
   main.innerHTML=({today:vToday,meals:vMeals,dogs:vPets,pet:vDog,routines:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
 }
