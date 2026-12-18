@@ -72,6 +72,9 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 #toast[hidden]{display:none}
 #toast .undo{margin-left:10px;border:0;background:none;color:var(--soft);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .past{opacity:.55}
+.gf{display:inline-block;font-size:11px;font-weight:700;color:var(--green);background:var(--soft);padding:1px 7px;border-radius:99px;vertical-align:2px}
+.search{font-size:17px;padding:12px 14px;margin-bottom:12px}
+.kindtag{font-size:11px;font-weight:700;color:var(--sub);text-transform:none;margin-right:6px}
 .fastday{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--coral);background:var(--alert);padding:2px 8px;border-radius:99px}
 .seg{margin-bottom:14px}
 .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--coral);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:2px}
@@ -79,7 +82,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 </style>
 </head>
 <body>
-<header><h1 id="title">Today</h1><span id="status"></span><button data-action="sync">Sync</button><button data-action="tab" data-tab="settings">Settings</button></header>
+<header><h1 id="title">Today</h1><span id="status"></span><button data-action="tab" data-tab="search">Search</button><button data-action="sync">Sync</button><button data-action="tab" data-tab="settings">Settings</button></header>
 <main id="main"></main>
 <nav id="tabs">
   <button data-action="tab" data-tab="today">Today</button>
@@ -101,7 +104,7 @@ const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Yard','Upkeep','Appointment','Other'];
 const FREQS=['Daily','Certain weekdays','Monthly','Every few weeks','Every few months','Yearly','Once'];
 const KIND_ICON={};
-const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'Home',settings:'Settings'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'Home',settings:'Settings',search:'Search'};
 const LS='ohana.v1';
 const PUSH_URL='https://ohana-reminders.lewisdiwinslio.workers.dev';
 const main=document.getElementById('main');
@@ -280,7 +283,8 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(
   const bills=all('bill').map(b=>({b,due:billDue(b)})).filter(x=>x.due&&daysTo(x.due)<=3).sort((a,b)=>a.due.localeCompare(b.due));
   if(bills.length)h+=section('Bills',bills.map(x=>billRow(x.b,x.due)).join(''));
   const dts=all('anniv').map(a=>({a,d:nextDate(a)})).filter(x=>x.d&&daysTo(x.d)<=Math.max(0,Number(x.a.remind)||0)).sort((a,b)=>a.d.localeCompare(b.d));
-  if(dts.length)h+=section('Coming up',dts.map(x=>datRow(x.a,x.d)).join(''));
+  const vxs=vaxDue().filter(v=>daysTo(v.due)<=14);
+  if(dts.length||vxs.length)h+=section('Coming up',dts.map(x=>datRow(x.a,x.d)).join('')+vxs.map(vaxRow).join(''));
   h+=section('Meals',m||`<p class="empty" style="padding:6px 8px">Nothing planned. <a data-action="tab" data-tab="meals">Plan meals</a></p>`);
   const td=all('todo').filter(t=>!t.done&&t.due&&t.due<=d).sort(byDue);
   h+=section(td.some(t=>t.due<d)?'Due today and overdue':'Due today',td.length?td.map(todoRow).join(''):'<p class="empty" style="padding:6px 8px">Nothing due.</p>');
@@ -294,15 +298,26 @@ function vMeals(){const ws=ymd(weekStart);
     h+=`<div class="card day ${d===today()?'is-today':''}"><div class="dayhead">${fmt(d)}${fd?` <span class="fastday">${esc(fd)}, grain-free</span>`:''}${aw.length?` <span class="sub" style="display:inline">· ${esc(aw.join(' & '))} away</span>`:''}</div>`+
     SLOTS.map(s=>{const it=get(mealId(d,s));return `<button class="slot ${it&&it.text?'':'blank'}" data-action="meal" data-date="${d}" data-slot="${s}"><span class="tag">${s}</span><span class="grow">${it&&it.text?esc(it.text):'+'}</span>${it&&it.cook?`<span class="who">${esc(it.cook)}</span>`:''}</button>`}).join('')+`</div>`}
   const g=all('grocery').sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(a.createdAt||0)-(b.createdAt||0));
+  const st=all('staple').sort((a,b)=>a.text.localeCompare(b.text)),onList=new Set(all('grocery').filter(g=>!g.done).map(g=>g.text.toLowerCase()));
+  h+=`<h2>Staples</h2><div class="card"><span class="sub" style="margin:0 0 8px">Things you always buy. Tap one when it's running low to add it to the grocery list.</span><div class="chips" style="flex-wrap:wrap;margin:0">${st.map(x=>`<button data-action="addStaple" data-id="${x.id}" class="${onList.has(x.text.toLowerCase())?'on':''}">${esc(x.text)}</button>`).join('')}<button data-action="editStaples" style="border-style:dashed">${st.length?'Edit':'Add staples'}</button></div></div>`;
   h+=`<h2>Grocery list</h2><form class="quick" data-form="grocery"><input name="text" placeholder="Add an item" aria-label="Grocery item"><button>Add</button></form>`;
   h+=g.length?`<div class="list">${g.map(x=>`<label class="row ${x.done?'done':''}"><input type="checkbox" data-change="grocheck" data-id="${x.id}" ${x.done?'checked':''}><span class="grow"><span class="t">${esc(x.text)}</span>${x.by?`<span class="sub">added by ${esc(x.by)}</span>`:''}</span></label>`).join('')}</div>`:'<p class="empty">The list is empty.</p>';
   if(g.some(x=>!x.done))h+=`<button class="link" style="color:var(--green)" data-action="shareGro">Share list</button>`;
   if(g.some(x=>x.done))h+=`<button class="link" data-action="clearGro">Clear checked items</button>`;
+  const rc=all('recipe').sort((a,b)=>a.title.localeCompare(b.title));
+  h+=section('Saved meals',rc.map(r=>`<button class="row" data-action="editRecipe" data-id="${r.id}"><span class="grow"><b>${esc(r.title)}</b>${r.grainfree==='Yes'?' <span class="gf">Grain-free</span>':''}<span class="sub">${esc(splitList(r.ingredients).join(', ')||'No ingredients listed')}</span></span></button>`).join('')+`<button class="add" data-action="editRecipe">+ Save a meal</button>`);
   h+=`<div class="card" style="margin-top:18px"><b>Optional: ask Claude</b><span class="sub" style="margin:4px 0 8px">Copies this week's meals and the grocery list, so you can paste them into Claude for ideas or a list sorted by store.</span><button class="btn" data-action="askClaude">Copy for Claude</button></div>`;
   return h}
 
+const VAX=['Rabies','DHPP (distemper combo)','Bordetella','Leptospirosis','Canine influenza','Dog license','Heartworm test','Checkup','Other'];
+const pet=n=>get('pet_'+n)||{id:'pet_'+n,type:'pet',name:n};
+function ageTxt(b){if(!b)return '';const x=parse(b),n=new Date();let y=n.getFullYear()-x.getFullYear(),m=n.getMonth()-x.getMonth();if(n.getDate()<x.getDate())m--;if(m<0){y--;m+=12}return y>0?`${y} yr${y>1?'s':''}`:`${m} mo`}
+const vaxDue=()=>all('vax').filter(v=>v.due).sort((a,b)=>a.due.localeCompare(b.due));
+function vaxRow(v){const n=daysTo(v.due);return `<button class="row" data-action="editVax" data-id="${v.id}"><span class="grow"><b>${esc(v.dog)}: ${esc(v.name)}</b><span class="sub" style="${n<0?'color:var(--coral)':''}">${n<0?'Overdue since '+fmt(v.due):n===0?'Due today':'Due '+fmt(v.due)+(n<=60?`, in ${n} days`:'')}${v.given?', last done '+fmt(v.given):''}</span></span></button>`}
 function vDogs(){const rs=routines();
-  let h=`<p class="empty">Walks, meals, medications, activities and chores, for any of you or the dogs. Tap one to edit it.</p>`;
+  let h=section('Dog profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
+  const vx=vaxDue();h+=section('Shots, licenses & checkups',vx.map(vaxRow).join('')+`<button class="add" data-action="editVax">+ Add one</button>`);
+  h+=`<p class="empty">Walks, meals, medications, activities and chores, for any of you or the dogs. Tap one to edit it.</p>`;
   FOR.forEach(f=>{const g=rs.filter(t=>t.for===f).sort(bySlot);if(!g.length)return;
     h+=section(f==='Both dogs'?DOGS.join(' & '):f,g.map(t=>`<button class="row" data-action="editTask" data-id="${t.id}"><span class="grow"><b>${esc(t.title)}</b><span class="sub">${esc(freqTxt(t))} · ${esc(t.at?fmtClock(t.at):t.times.join(', '))}${t.details?' · '+esc(t.details):''}</span></span>${isPerson(t.for)?'':`<span class="who">${esc(t.who||'Either')}</span>`}</button>`).join(''))});
   h+=`<button class="btn" style="width:100%;margin-top:14px" data-action="editTask">+ Add a routine</button>`;
@@ -373,6 +388,28 @@ function vTodos(){let open=all('todo').filter(t=>!t.done);
     if(showDone)h+=`<div class="list">${done.map(todoRow).join('')}</div>`}
   return h}
 
+let searchQ='';
+function vSearch(){const q=searchQ.trim().toLowerCase();
+  let h=`<input class="search" id="q" type="search" placeholder="Search notes, bills, plans, meals, to-dos…" value="${esc(searchQ)}" autocomplete="off">`;
+  if(q.length<2)return h+'<p class="empty">Type at least two letters.</p>';
+  const hit=(...f)=>f.some(x=>String(x||'').toLowerCase().includes(q));
+  const R=[];
+  all('todo').filter(t=>hit(t.text)).forEach(t=>R.push(['To-do',t.text,t.done?'Done':t.due?'Due '+fmt(t.due):'',`data-action="editTodo" data-id="${t.id}"`]));
+  all('msg').filter(m=>hit(m.text)).forEach(m=>R.push(['Note',m.text,'From '+(m.from||'someone')+(m.done?', done':''),`data-action="editMsg" data-id="${m.id}"`]));
+  all('dognote').filter(n=>hit(n.text,n.dog)).forEach(n=>R.push(['Vet & health note',n.text,(n.dog||'')+', '+fmt(n.date),`data-action="editNote" data-id="${n.id}"`]));
+  all('bill').filter(b=>hit(b.title,b.notes)).forEach(b=>R.push(['Bill',b.title,b.notes||'',`data-action="editBill" data-id="${b.id}"`]));
+  all('activity').filter(a=>hit(a.title,a.place,a.notes)).forEach(a=>R.push(['Plan',a.title,[a.place,a.date&&fmt(a.date)].filter(Boolean).join(', '),`data-action="editPlan" data-id="${a.id}"`]));
+  all('anniv').filter(a=>hit(a.title)).forEach(a=>R.push(['Date',a.title,a.kind||'',`data-action="editDate" data-id="${a.id}"`]));
+  all('goal').filter(g=>hit(g.title,g.notes)).forEach(g=>R.push(['Goal',g.title,g.notes||'',`data-action="editGoal" data-id="${g.id}"`]));
+  all('recipe').filter(r=>hit(r.title,r.ingredients)).forEach(r=>R.push(['Saved meal',r.title,splitList(r.ingredients).join(', '),`data-action="editRecipe" data-id="${r.id}"`]));
+  routines().filter(t=>hit(t.title,t.details)).forEach(t=>R.push(['Routine',t.title,freqTxt(t),`data-action="editTask" data-id="${t.id}"`]));
+  all('vax').filter(v=>hit(v.name,v.dog,v.notes)).forEach(v=>R.push(['Shot or checkup',v.dog+': '+v.name,v.due?'Due '+fmt(v.due):'',`data-action="editVax" data-id="${v.id}"`]));
+  DOGS.filter(n=>{const p=pet(n);return hit(n,p.breed,p.microchip,p.vet,p.meds,p.notes,p.allergies)}).forEach(n=>R.push(['Dog',n,'Profile',`data-action="editPet" data-v="${n}"`]));
+  all('meal').filter(m=>hit(m.text)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).forEach(m=>R.push(['Meal',m.text,m.slot+', '+fmt(m.date),`data-action="meal" data-date="${m.date}" data-slot="${m.slot}"`]));
+  if(!R.length)return h+`<p class="empty">Nothing matches "${esc(searchQ)}".</p>`;
+  return h+`<div class="list">${R.slice(0,60).map(([k,t,sub,act])=>`<button class="row" ${act}><span class="grow"><span class="kindtag">${esc(k)}</span><b>${esc(t)}</b>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span></button>`).join('')}</div>`}
+document.addEventListener('input',e=>{if(e.target.id==='q'){searchQ=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById('q');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}}});
+
 function vSettings(){
   return `<h2>Who's using this phone?</h2><div class="chips">${PEOPLE.map(p=>`<button class="${S.me===p?'on':''}" data-action="me" data-v="${p}">${p}</button>`).join('')}</div>
   <h2>Sharing between your phones</h2>
@@ -419,14 +456,14 @@ async function pushTest(){try{const r=await (await fetch(PUSH_URL+'/test',{metho
 function render(){
   document.getElementById('title').textContent=TITLES[tab];
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  main.innerHTML=({today:vToday,meals:vMeals,dogs:vDogs,away:vAway,todos:vHome,settings:vSettings})[tab]();
+  main.innerHTML=({today:vToday,meals:vMeals,dogs:vDogs,away:vAway,todos:vHome,settings:vSettings,search:vSearch})[tab]();
 }
 
 /* ---------- forms ---------- */
 const sheet=document.getElementById('sheet'),form=document.getElementById('form');
-let formHist=false;
-function closeForm(fromPop){if(sheet.hidden)return;sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){formHist=false;history.back()}formHist=false}
-addEventListener('popstate',()=>{if(!sheet.hidden){formHist=false;closeForm(true)}});
+let formHist=false,ownBack=0;
+function closeForm(fromPop){if(sheet.hidden)return;sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
+addEventListener('popstate',()=>{if(ownBack>0){ownBack--;return}if(!sheet.hidden){formHist=false;closeForm(true)}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeForm()});
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeForm()});
 function openForm(title,fields,vals,onSave,onDelete){vals=vals||{};
@@ -453,10 +490,14 @@ const actions={
   tab:el=>{tab=el.dataset.tab;closeForm();render();scrollTo(0,0)},
   sync:()=>sync(true),
   wk:el=>{weekStart=addDays(weekStart,7*Number(el.dataset.n));render()},
-  meal:el=>{const d=el.dataset.date,s=el.dataset.slot,id=mealId(d,s),it=get(id);
-    openForm(s+' · '+fmt(d)+(fastOn(d)?' ('+fastOn(d)+', grain-free)':''),[{name:'text',label:'Meal'},{name:'cook',label:'Who cooks',type:'select',options:['',...PEOPLE,'Together','Eating out']},
-      {name:'groceries',label:'Add to the grocery list (commas or new lines)',type:'textarea',ph:'e.g. taro, coconut milk'}],it,
-      v=>put({...(it||{}),id,type:'meal',date:d,slot:s,text:v.text.trim(),cook:v.cook},...groceryItems(v.groceries)),it?()=>del(id):null)},
+  meal:el=>{const d=el.dataset.date,s=el.dataset.slot,id=mealId(d,s),it=get(id),fast=!!fastOn(d);
+    const rc=all('recipe').filter(r=>!fast||r.grainfree==='Yes').sort((a,b)=>a.title.localeCompare(b.title));
+    openForm(s+' · '+fmt(d)+(fast?' ('+fastOn(d)+', grain-free)':''),[...(rc.length?[{name:'saved',label:fast?'Pick a grain-free saved meal':'Pick a saved meal',type:'select',options:['',...rc.map(r=>r.title)]}]:[]),{name:'text',label:'Meal'},{name:'cook',label:'Who cooks',type:'select',options:['',...PEOPLE,'Together','Eating out']},
+      {name:'groceries',label:'Add to the grocery list (commas or new lines)',type:'textarea',ph:'e.g. taro, coconut milk'},
+      {name:'keep',label:'Also save this to Saved meals',type:'select',options:['No','Yes'],show:v=>v.text&&!all('recipe').some(r=>r.title.toLowerCase()===String(v.text).trim().toLowerCase())}],it,
+      v=>{const extra=v.keep==='Yes'?[{id:uid(),type:'recipe',title:v.text.trim(),ingredients:v.groceries||'',grainfree:fast?'Yes':'No'}]:[];
+        put({...(it||{}),id,type:'meal',date:d,slot:s,text:v.text.trim(),cook:v.cook},...groceryItems(v.groceries),...extra)},it?()=>del(id):null);
+    const pick=form.querySelector('[name=saved]');if(pick)pick.onchange=()=>{const r=rc.find(x=>x.title===pick.value);if(!r)return;form.querySelector('[name=text]').value=r.title;form.querySelector('[name=groceries]').value=splitList(r.ingredients).join(', ');form.oninput()}},
   clearGro:()=>{const gs=all('grocery').filter(g=>g.done);put(...gs.map(g=>({...g,deleted:true})));toast(`Cleared ${gs.length} item${gs.length>1?'s':''}`,()=>put(...gs.map(g=>({...g,deleted:false}))))},
   shareGro:async()=>{const txt='Grocery list:\n'+all('grocery').filter(g=>!g.done).map(g=>'- '+g.text).join('\n');try{if(navigator.share)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);toast('Copied the list')}}catch(e){}},
   thisWeek:()=>{weekStart=mondayOf(new Date());render()},
@@ -505,6 +546,20 @@ const actions={
         put({...(it||{}),id:it?it.id:uid(),type:'activity',...v,title:v.title.trim()})},it?()=>del(it.id):null)},
   pfilter:el=>{planFilter=el.dataset.v;render()},
   homeSec:el=>{homeSec=el.dataset.v;render()},
+  addStaple:el=>{const x=get(el.dataset.id);if(!x)return;const it=groceryItems(x.text);if(it.length){put(...it);toast(`${x.text} added to the list`)}else toast('Already on the list')},
+  editStaples:()=>{const st=all('staple').sort((a,b)=>a.text.localeCompare(b.text));
+    openForm('Staples',[{name:'list',label:'One per line or separated by commas',type:'textarea',ph:'e.g. rice, ghee, dog food, coffee, toilet paper'}],{list:st.map(x=>x.text).join('\n')},
+      v=>{const want=splitList(v.list),wl=new Set(want.map(w=>w.toLowerCase())),have=new Set(st.map(x=>x.text.toLowerCase()));
+        put(...st.filter(x=>!wl.has(x.text.toLowerCase())).map(x=>({...x,deleted:true})),...want.filter(w=>!have.has(w.toLowerCase())).map((w,i)=>({id:uid()+i,type:'staple',text:w})))})},
+  editRecipe:el=>{const it=el.dataset.id?get(el.dataset.id):null;
+    openForm(it?'Edit saved meal':'Save a meal',[{name:'title',label:'Meal',required:true,ph:'e.g. Kitchari, Taro stew'},{name:'grainfree',label:'Grain-free (good for Ekādaśī)?',type:'select',options:['No','Yes']},{name:'ingredients',label:'Ingredients to buy (commas or new lines)',type:'textarea',ph:'e.g. mung dal, basmati rice, ghee, ginger'},{name:'notes',label:'Notes (optional)',type:'textarea'}],it||{grainfree:'No'},
+      v=>put({...(it||{}),id:it?it.id:uid(),type:'recipe',...v,title:v.title.trim()}),it?()=>del(it.id):null)},
+  editPet:el=>{const n=el.dataset.v,p=pet(n);
+    openForm(n,[{name:'breed',label:'Breed'},{name:'birthday',label:'Birthday (or best guess)',type:'date'},{name:'weight',label:'Weight (lb)'},{name:'microchip',label:'Microchip number'},{name:'vet',label:'Vet and phone',ph:'e.g. Keaʻau Animal Hospital, 808-…'},{name:'meds',label:'Current meds'},{name:'allergies',label:'Allergies or sensitivities'},{name:'food',label:'Food and amount'},{name:'notes',label:'Notes',type:'textarea',ph:'Behavior, sitter instructions, anything to remember'}],p,
+      v=>put({...p,...v}))},
+  editVax:el=>{const it=el.dataset.id?get(el.dataset.id):null;
+    openForm(it?'Edit':'Shot, license or checkup',[{name:'dog',label:'Dog',type:'select',options:DOGS},{name:'name',label:'What',type:'select',options:VAX},{name:'given',label:'Last done (optional)',type:'date'},{name:'due',label:'Next due',type:'date',required:true},{name:'notes',label:'Notes (optional)'}],it||{dog:DOGS[0],name:VAX[0]},
+      v=>put({...(it||{}),id:it?it.id:uid(),type:'vax',...v}),it?()=>del(it.id):null)},
   editBill:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit bill':'New bill',[
       {name:'title',label:'Bill',required:true,ph:'e.g. HELCO power, Spectrum, car insurance'},
@@ -567,6 +622,18 @@ let toastT;function toast(m,undo){const t=document.getElementById('toast');t.tex
   t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?5000:2500)}
 function setStatus(m){document.getElementById('status').textContent=m}
 
+/* ---------- keep the data small: old history is archived once a month ---------- */
+function cleanup(){const now=Date.now();if(S.cleanedAt&&now-S.cleanedAt<30*864e5)return;
+  const yearAgo=ymd(addDays(new Date(),-400)),q90=now-90*864e5,old=[];
+  Object.values(S.items).forEach(i=>{if(i.deleted)return;
+    if((i.type==='doglog'||i.type==='billpaid')&&i.date&&i.date<yearAgo)old.push(i);
+    else if(i.type==='meal'&&i.date&&i.date<yearAgo)old.push(i);
+    else if((i.type==='msg'&&i.done&&(i.at||0)<q90)||(i.type==='todo'&&i.done&&(i.doneAt||0)<q90)||(i.type==='grocery'&&i.done&&(i.updatedAt||0)<q90))old.push(i)});
+  old.forEach(i=>stage({...i,deleted:true}));
+  // deleted items both phones have had time to see are dropped from this phone entirely
+  Object.values(S.items).forEach(i=>{if(i.deleted&&(i.updatedAt||0)<now-60*864e5&&!S.queue.some(q=>q.id===i.id))delete S.items[i.id]});
+  S.cleanedAt=now;save();if(old.length)scheduleSync()}
+
 /* ---------- sync ---------- */
 let syncing=false,again=false,syncT;
 function scheduleSync(){clearTimeout(syncT);syncT=setTimeout(sync,800)}
@@ -591,7 +658,9 @@ setInterval(()=>{if(document.visibilityState!=='visible')return;sync();if(today(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();sync();loadPJ()}});
 addEventListener('online',()=>sync());
 
-maybeSeed();render();sync();loadPJ();
+{const h=location.hash.slice(1);if(TITLES[h]&&h!=='search')tab=h;}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const g=e.data&&e.data.go;if(g&&TITLES[g]){tab=g;closeForm();render()}});
+maybeSeed();cleanup();render();sync();loadPJ();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 </body>

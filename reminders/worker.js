@@ -193,6 +193,28 @@ export function householdDue(items, now, sent, fasts) {
       out.push({ key: k, people, data: { title: until === 0 ? `Today: ${a.title}` : `${a.title} in ${until} day${until > 1 ? 's' : ''}`, body: until === 0 ? (a.kind === 'Birthday' ? 'Happy birthday!' : a.kind === 'Anniversary' ? 'Happy anniversary!' : 'A day to remember.') : `On ${niceDate(on)}.`, tag: 'date-' + a.id } });
     }
   }
+  if (now.min >= 9 * 60 && now.min < 10 * 60) for (const v of live.filter(i => i.type === 'vax' && i.due)) {
+    const until = daysBetween(d, v.due); if (!(until === 14 || until === 0 || until === -7)) continue;
+    const k = 'v:' + v.id + ':' + v.due + ':' + until; if (sent.has(k)) continue;
+    out.push({ key: k, people: both, data: { title: until < 0 ? `${v.dog}: ${v.name} is overdue` : until === 0 ? `${v.dog}: ${v.name} is due today` : `${v.dog}: ${v.name} due in 2 weeks`, body: `Due ${niceDate(v.due)}. Book it, then update the date in ʻOhana.`, tag: 'vax-' + v.id, url: '#dogs' } });
+  }
+  // Sunday 6 PM: the week ahead (Monday to Sunday)
+  if (parse(d).getDay() === 0 && now.min >= 18 * 60 && now.min < 19 * 60 && !sent.has('wk:' + d)) {
+    const lines = [];
+    for (let i = 1; i <= 7; i++) {
+      const day = ymd(new Date(parse(d).getTime() + i * 864e5)), dn = parse(day).toLocaleDateString('en-US', { weekday: 'short' }), bits = [];
+      if (fasts && fasts[day]) bits.push(fasts[day] + ' Ekādaśī');
+      const aw = awayOn(live, day), prevAw = i === 1 ? awayOn(live, d) : awayOn(live, ymd(new Date(parse(day).getTime() - 864e5)));
+      aw.filter(p => !prevAw.includes(p)).forEach(p => bits.push(p + ' away'));
+      if (aw.length >= 2 && !(prevAw.length >= 2)) bits.push('dogs need a sitter');
+      live.filter(a => a.type === 'activity' && occursOn(a, day) && (!a.endDate || a.date === day || (a.repeat || 'Once') !== 'Once')).sort((a, b) => String(a.start || '99').localeCompare(b.start || '99')).forEach(a => bits.push(a.title + (a.start ? ' ' + clock(a.start).replace(':00', '') : '')));
+      live.filter(b => b.type === 'bill' && repeatsOn(b, day) && !byId['paid_' + b.id + '_' + day]).forEach(b => bits.push(b.title + (b.autopay === 'Yes' ? ' (autopay)' : ' due')));
+      live.filter(a => a.type === 'anniv' && a.date && (a.yearly === 'Yes' ? a.date.slice(5) === day.slice(5) : a.date === day)).forEach(a => bits.push(a.title));
+      live.filter(v => v.type === 'vax' && v.due === day).forEach(v => bits.push(`${v.dog} ${v.name}`));
+      if (bits.length) lines.push(dn + ': ' + bits.join(', '));
+    }
+    out.push({ key: 'wk:' + d, people: PEOPLE, data: { title: 'Your week ahead', body: lines.length ? lines.join('\n') : 'Nothing special on the calendar this week.', tag: 'week-' + d, url: '#away' } });
+  }
   const tomorrow = ymd(new Date(parse(d).getTime() + 864e5));
   if (fasts && fasts[tomorrow] && now.min >= 16 * 60 && now.min < 17 * 60) {
     const k = 'ek:' + tomorrow;
@@ -239,7 +261,12 @@ export function dueNotifications(items, now, sent, secret) {
 async function runReminders(env) {
   env.SELF_URL = env.SELF_URL || await env.REM.get('self') || '';
   const hkey = await env.REM.get('hkey'); if (!hkey) return { skipped: 'no household key yet' };
-  const res = await syncCall(hkey); if (res.error) return { error: res.error };
+  const cache = (await env.REM.get('cache:ohana', 'json')) || { since: 0, items: {} };
+  const res = await syncCall(hkey, [], cache.since ? cache.since - 60000 : 0); if (res.error) return { error: res.error };
+  for (const it of res.items || []) cache.items[it.id] = it;
+  cache.since = res.serverTime;
+  await env.REM.put('cache:ohana', JSON.stringify(cache));
+  res.items = Object.values(cache.items);
   const now = hawaiiNow(), secret = await env.REM.get('secret');
   const sentList = await env.REM.list({ prefix: 'sent:' + now.date + ':' });
   const sent = new Set(sentList.keys.map(k => k.name.slice(('sent:' + now.date + ':').length)));

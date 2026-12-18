@@ -1,4 +1,4 @@
-const C='ohana-v8',FILES=['./','index.html','manifest.json','icon.svg','icon-192.png','icon-512.png'];
+const C='ohana-v9',FILES=['./','index.html','manifest.json','icon.svg','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
@@ -9,4 +9,5 @@ self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){d={title:
   e.waitUntil(self.registration.showNotification(d.title||'ʻOhana',opts))});
 self.addEventListener('notificationclick',e=>{const d=e.notification.data||{};e.notification.close();
   if(e.action==='done'&&d.done&&d.api){e.waitUntil(fetch(d.api+'/done',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(d.done)}).catch(()=>{}));return}
-  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c)return c.focus()}return clients.openWindow('./')}))});
+  const url='./'+(d.url&&d.url.startsWith('#')?d.url:'');
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c){c.postMessage({go:url.slice(3)});return c.focus()}}return clients.openWindow(url)}))});
