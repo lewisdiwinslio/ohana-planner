@@ -6,7 +6,7 @@
 <title>ʻOhana</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
-<meta name="theme-color" content="#F6F7F7">
+<meta name="theme-color" content="#CFEAE6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E2B2F" media="(prefers-color-scheme: dark)">
 <style>
 :root{--bg:#F6F7F7;--card:#FFFFFF;--ink:#1C2529;--sub:#61707A;--line:#E1E6E8;--green:#1F5F6B;--soft:#E6EFF0;--coral:#B3261E;--alert:#FBECEA;--warn:#FFF5E0;--note:#E6EFF0}
 @media (prefers-color-scheme:dark){:root{--bg:#121719;--card:#1B2225;--ink:#E6ECED;--sub:#9AA8AD;--line:#2A3438;--green:#7DC0CB;--soft:#1E3237;--coral:#F0948A;--alert:#3A2220;--warn:#352C1C;--note:#1E3237}}
@@ -207,8 +207,8 @@ body.zen details.fold>summary{font-weight:600}
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
 <div id="toast" hidden></div>
 <script>
-(function(){const q=new URLSearchParams(location.search).get('look');try{if(q==='tropical')localStorage.setItem('ohana.look','zen');if(q==='classic')localStorage.removeItem('ohana.look')}catch(e){}
-  if((function(){try{return localStorage.getItem('ohana.look')}catch(e){}})()==='zen')document.body.classList.add('zen')})();
+(function(){const q=new URLSearchParams(location.search).get('look');let v=null;try{if(q==='classic')localStorage.setItem('ohana.look','classic');if(q==='tropical')localStorage.removeItem('ohana.look');v=localStorage.getItem('ohana.look')}catch(e){}
+  if(v!=='classic')document.body.classList.add('zen')})();
 'use strict';
 const PEOPLE=['Daynhi','Eisha'];
 const DOGS=['Nani','Chully'];
