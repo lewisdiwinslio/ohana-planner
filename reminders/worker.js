@@ -164,16 +164,17 @@ function dogsAwayOn(items, d) {
   items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).forEach(a => { if (a.person === 'Both dogs') out.push(...DOGS); else if (DOGS.includes(a.person)) out.push(a.person); });
   return [...new Set(out)];
 }
-function dogAwayAt(items, dog, d, m, anyTime) {
+function dogAwayAt(items, dog, d, m, anyTime, key) {
   return items.some(a => { if (a.type !== 'away' || !(a.from <= d && d <= (a.to || a.from))) return false;
     if (!(a.person === dog || (a.person === 'Both dogs' && DOGS.includes(dog)))) return false;
-    const s = d === a.from && a.leave ? mins(a.leave) : 0, e = d === (a.to || a.from) && a.back ? mins(a.back) : 1440;
+    if (d === (a.to || a.from) && Array.isArray(a.keep)) return !a.keep.includes(key);
+    const last = a.to || a.from, s = d === a.from && a.leave ? mins(a.leave) : 0, e = d === last ? (a.back ? mins(a.back) : a.from !== last ? 720 : 1440) : 1440; // no return time: assume midday
     return anyTime ? s === 0 && e === 1440 : m >= s && m < e; });
 }
 function pausedOn(t, items, d, time) {
   const multi = t.times.length > 1, at = (!multi && t.at) || DEFAULT_TIME[time] || '09:00', any = time === 'Any time' && !(!multi && t.at);
   const dogs = t.for === 'Both dogs' ? DOGS : DOGS.includes(t.for) ? [t.for] : [];
-  return dogs.length > 0 && dogs.every(x => dogAwayAt(items, x, d, mins(at), any));
+  return dogs.length > 0 && dogs.every(x => dogAwayAt(items, x, d, mins(at), any, t.id + '|' + time));
 }
 function targetsFor(t, away) {
   const home = PEOPLE.filter(p => !away.includes(p));

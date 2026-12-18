@@ -21,6 +21,7 @@ h2{font-size:14px;font-weight:700;color:var(--sub);margin:24px 4px 8px}
 .date{margin:4px 4px 12px;font-size:18px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
 .card.warn{background:var(--warn);border-color:transparent}.card.alert{background:var(--alert);border-color:transparent;color:var(--coral)}.card.note{background:var(--note);border-color:transparent}
+.card label.check{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:15px}.card label.check input{width:20px;height:20px}
 .card.tap{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.card.alert.tap{color:var(--coral)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -143,10 +144,16 @@ function dogsAwayOn(d){const out=[];awayItems(d).forEach(a=>{if(a.person==='Both
 const DEFAULT_TIME={Morning:'08:00',Midday:'12:00',Afternoon:'15:00',Evening:'18:00',Bedtime:'21:00','Any time':'09:00'};
 const hm2m=hm=>{const[h,m]=String(hm).split(':').map(Number);return h*60+(m||0)};
 // Is this dog away on day d at minute m? With anyTime, only if away the whole day.
-function dogAwayAt(dog,d,m,anyTime){return awayItems(d).some(a=>{if(!(a.person===dog||(a.person==='Both dogs'&&DOGS.includes(dog))))return false;
-  const s=d===a.from&&a.leave?hm2m(a.leave):0,e=d===(a.to||a.from)&&a.back?hm2m(a.back):1440;return anyTime?s===0&&e===1440:m>=s&&m<e})}
+function dogAwayAt(dog,d,m,anyTime,key){return awayItems(d).some(a=>{if(!(a.person===dog||(a.person==='Both dogs'&&DOGS.includes(dog))))return false;
+  if(d===(a.to||a.from)&&Array.isArray(a.keep))return !a.keep.includes(key);
+  const last=a.to||a.from,s=d===a.from&&a.leave?hm2m(a.leave):0,e=d===last?(a.back?hm2m(a.back):a.from!==last?720:1440):1440;return anyTime?s===0&&e===1440:m>=s&&m<e})}
 function pausedOn(t,d,time){const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00'),any=time==='Any time'&&!(!multi&&t.at);
-  const dogs=t.for==='Both dogs'?DOGS:DOGS.includes(t.for)?[t.for]:[];return dogs.length>0&&dogs.every(x=>dogAwayAt(x,d,m,any))}
+  const dogs=t.for==='Both dogs'?DOGS:DOGS.includes(t.for)?[t.for]:[];return dogs.length>0&&dogs.every(x=>dogAwayAt(x,d,m,any,t.id+'|'+time))}
+// The dogs' routines due on a return day, whether paused or not, for the question on Today.
+function returnChoices(a,d){const dogs=a.person==='Both dogs'?DOGS:[a.person],out=[];
+  routines().filter(t=>dueOn(t,d)&&(t.for==='Both dogs'?dogs.length===DOGS.length:dogs.includes(t.for))).forEach(t=>t.times.forEach(time=>{const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00');
+    out.push({key:t.id+'|'+time,label:t.title+(multi||time!=='Any time'?' ('+((!multi&&t.at)?fmtClock(t.at):time.toLowerCase())+')':''),m,on:m>=hm2m(a.back||'12:00')})}));
+  return out.sort((x,y)=>x.m-y.m)}
 function awayOn(d){const p=awayItems(d).map(a=>a.person).filter(x=>PEOPLE.includes(x));
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)).forEach(a=>list(a.who).forEach(w=>{if(PEOPLE.includes(w))p.push(w)}));
   return [...new Set(p)]}
@@ -278,6 +285,9 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(
   const dAway=dogsAwayOn(d),dogsGone=dAway.length===DOGS.length;
   const thru=a=>{const last=a.to||a.from;return [a.from===d&&a.leave?'Leaving at '+fmtClock(a.leave):'',last===d?(a.back?'Back today at '+fmtClock(a.back):'Last day away is today'):'Back '+fmt(last)+(a.back?' at '+fmtClock(a.back):'')].filter(Boolean).join('. ')};
   awayItems(d).forEach(a=>{const dog=a.person==='Both dogs'||DOGS.includes(a.person),nm=awayName(a);
+    if(dog&&(a.to||a.from)===d&&a.from!==d){const ch=returnChoices(a,d);
+      if(ch.length&&!Array.isArray(a.keep)){h+=`<div class="card note"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today${a.back?' at '+esc(fmtClock(a.back)):''}.</b><span class="sub" style="margin-bottom:6px">Which of ${a.person==='Both dogs'?'their':esc(nm)+"'s"} routines still need doing today?</span>${ch.map(c=>`<label class="check"><input type="checkbox" data-key="${esc(c.key)}" ${c.on?'checked':''}> ${esc(c.label)}</label>`).join('')}<button class="btn" style="margin-top:8px;width:100%" data-action="returnSave" data-id="${a.id}">Save</button></div>`;return}
+      if(ch.length){const n=ch.filter(c=>a.keep.includes(c.key)).length;h+=`<button class="card note tap" data-action="returnReset" data-id="${a.id}"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today</b><span class="sub">${n?`${n} of ${ch.length} routines today.`:'No routines today.'} Tap to change.</span></button>`;return}}
     const extra=dog?'Routines paused.':(away.length===1&&!dogsGone?`${other(a.person)} has the dogs.`:'');
     h+=`<button class="card note tap" data-action="editAway" data-id="${a.id}"><b>${esc(nm)} away</b><span class="sub">${esc([thru(a),a.note].filter(Boolean).join('. '))}${extra?'<br>'+esc(extra):''}</span></button>`});
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)&&list(a.who).some(w=>PEOPLE.includes(w))).forEach(a=>{
@@ -505,6 +515,8 @@ function groceryItems(text){const have=new Set(all('grocery').filter(g=>!g.done)
   return splitList(text).filter(t=>{const k=t.toLowerCase();if(have.has(k))return false;have.add(k);return true}).map((t,i)=>({id:uid()+i,type:'grocery',text:t,done:false,by:S.me,createdAt:Date.now()+i}))}
 
 const actions={
+  returnSave:el=>{const a=get(el.dataset.id);if(!a)return;const keep=[...el.closest('.card').querySelectorAll('input[data-key]')].filter(x=>x.checked).map(x=>x.dataset.key);put({...a,keep});toast('Saved')},
+  returnReset:el=>{const a=get(el.dataset.id);if(!a)return;const b={...a};delete b.keep;put(b)},
   tab:el=>{tab=el.dataset.tab;closeForm();render();scrollTo(0,0)},
   sync:()=>sync(true),
   wk:el=>{weekStart=addDays(weekStart,7*Number(el.dataset.n));render()},
@@ -605,7 +617,7 @@ const actions={
       v=>put({...(it||{done:false}),id:it?it.id:uid(),type:'goal',...v,title:v.title.trim()}),it?()=>del(it.id):null)},
   editAway:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'leave',label:'Leaving at (optional, first day)',type:'time'},{name:'to',label:'Last day away',type:'date',value:today()},{name:'back',label:'Back at (optional, last day)',type:'time'},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
-      v=>{if(v.to&&v.to<v.from)v.to=v.from;put({...(it||{}),id:it?it.id:uid(),type:'away',...v})},it?()=>del(it.id):null)},
+      v=>{if(v.to&&v.to<v.from)v.to=v.from;const n={...(it||{}),id:it?it.id:uid(),type:'away',...v};if(it&&(it.to!==v.to||it.person!==v.person))delete n.keep;put(n)},it?()=>del(it.id):null)},
   editTodo:el=>{const it=get(el.dataset.id);if(!it)return;
     openForm('Edit to-do',[{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],it,
       v=>put({...it,...v,due:v.due||(v.time?today():'')}),()=>del(it.id))},
