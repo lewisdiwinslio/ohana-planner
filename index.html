@@ -315,7 +315,7 @@ function ageTxt(b){if(!b)return '';const x=parse(b),n=new Date();let y=n.getFull
 const vaxDue=()=>all('vax').filter(v=>v.due).sort((a,b)=>a.due.localeCompare(b.due));
 function vaxRow(v){const n=daysTo(v.due);return `<button class="row" data-action="editVax" data-id="${v.id}"><span class="grow"><b>${esc(v.dog)}: ${esc(v.name)}</b><span class="sub" style="${n<0?'color:var(--coral)':''}">${n<0?'Overdue since '+fmt(v.due):n===0?'Due today':'Due '+fmt(v.due)+(n<=60?`, in ${n} days`:'')}${v.given?', last done '+fmt(v.given):''}</span></span></button>`}
 function vDogs(){const rs=routines();
-  let h=section('Dog profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
+  let h=section('Dog profiles',DOGS.map(n=>{const p=pet(n);return `<button class="row" data-action="editPet" data-v="${n}"><span class="grow"><b>${esc(n)}</b><span class="sub">${esc([p.breed,ageTxt(p.birthday),p.weight?p.weight+' lb':'',p.meds?'Meds: '+p.meds:''].filter(Boolean).join(', ')||[p.vet?'Vet: '+p.vet:'',p.microchip?'Microchip on file':'',p.notes].filter(Boolean).join(', ')||'Tap to add vet, microchip, meds and more')}</span></span></button>`}).join(''));
   const vx=vaxDue();h+=section('Shots, licenses & checkups',vx.map(vaxRow).join('')+`<button class="add" data-action="editVax">+ Add one</button>`);
   h+=`<p class="empty">Walks, meals, medications, activities and chores, for any of you or the dogs. Tap one to edit it.</p>`;
   FOR.forEach(f=>{const g=rs.filter(t=>t.for===f).sort(bySlot);if(!g.length)return;
@@ -628,7 +628,7 @@ function cleanup(){const now=Date.now();if(S.cleanedAt&&now-S.cleanedAt<30*864e5
   Object.values(S.items).forEach(i=>{if(i.deleted)return;
     if((i.type==='doglog'||i.type==='billpaid')&&i.date&&i.date<yearAgo)old.push(i);
     else if(i.type==='meal'&&i.date&&i.date<yearAgo)old.push(i);
-    else if((i.type==='msg'&&i.done&&(i.at||0)<q90)||(i.type==='todo'&&i.done&&(i.doneAt||0)<q90)||(i.type==='grocery'&&i.done&&(i.updatedAt||0)<q90))old.push(i)});
+    else if((i.type==='msg'||i.type==='grocery')&&i.done&&(i.updatedAt||now)<q90||(i.type==='todo'&&i.done&&!i.repeat&&(i.doneAt||i.updatedAt||now)<q90))old.push(i)});
   old.forEach(i=>stage({...i,deleted:true}));
   // deleted items both phones have had time to see are dropped from this phone entirely
   Object.values(S.items).forEach(i=>{if(i.deleted&&(i.updatedAt||0)<now-60*864e5&&!S.queue.some(q=>q.id===i.id))delete S.items[i.id]});
