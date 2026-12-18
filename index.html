@@ -201,7 +201,7 @@ function instances(d){const out=[];
   return out.sort((a,b)=>timeOrder(a.time)-timeOrder(b.time)||String(a.t.at||'').localeCompare(b.t.at||'')||String(a.t.title).localeCompare(b.t.title))}
 function routineSub(t){return [forTxt(t),t.details].filter(Boolean).map(esc).join(' · ')}
 const mealId=(d,s)=>'meal_'+d+'_'+s;
-const byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.createdAt||0)-(b.createdAt||0);
+const byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.time||'99').localeCompare(b.time||'99')||(a.createdAt||0)-(b.createdAt||0);
 
 function maybeSeed(){
   if(S.seeded||(S.url&&!S.everSynced))return;
@@ -259,7 +259,7 @@ const fmtClock=s=>{const[h,m]=s.split(':').map(Number);return new Date(2000,0,1,
 
 function todoRow(t){const late=t.due&&t.due<today()&&!t.done;
   return `<div class="row ${t.done?'done':''}"><input type="checkbox" data-change="todocheck" data-id="${t.id}" ${t.done?'checked':''}>
-  <span class="grow" data-action="editTodo" data-id="${t.id}"><span class="t">${esc(t.text)}</span>${t.due?`<span class="sub" style="${late?'color:var(--coral)':''}">${late?'Overdue · ':''}${fmt(t.due)}</span>`:''}</span>
+  <span class="grow" data-action="editTodo" data-id="${t.id}"><span class="t">${esc(t.text)}</span>${t.due?`<span class="sub" style="${late?'color:var(--coral)':''}">${late?'Overdue · ':''}${fmt(t.due)}${t.time?' at '+fmtClock(t.time):''}</span>`:''}</span>
   <span class="who">${esc(t.who||'Either')}</span></div>`}
 
 function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>`;
@@ -383,7 +383,7 @@ function vHome(){
 function vTodos(){let open=all('todo').filter(t=>!t.done);
   if(todoFilter!=='All')open=open.filter(t=>t.who===todoFilter||!t.who||t.who==='Either');
   open.sort(byDue);const done=all('todo').filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,15);
-  let h=`<form class="quick" data-form="todo"><input name="text" placeholder="Add a to-do" aria-label="To-do" style="flex-basis:100%"><select name="who" aria-label="Who">${['Either',...PEOPLE].map(p=>`<option ${p===(S.me||'Either')?'selected':''}>${p}</option>`).join('')}</select><input type="date" name="due" aria-label="Due date"><button>Add</button></form>`;
+  let h=`<form class="quick" data-form="todo"><input name="text" placeholder="Add a to-do" aria-label="To-do" style="flex-basis:100%"><select name="who" aria-label="Who">${['Either',...PEOPLE].map(p=>`<option ${p===(S.me||'Either')?'selected':''}>${p}</option>`).join('')}</select><input type="date" name="due" aria-label="Due date"><input type="time" name="time" aria-label="Time (optional)"><button style="flex-basis:100%">Add</button></form>`;
   h+=open.length?`<div class="list">${open.map(todoRow).join('')}</div>`:'<p class="empty">All clear.</p>';
   if(done.length){h+=`<button class="link" data-action="toggleDone">${showDone?'Hide':'Show'} done (${done.length})</button>`;
     if(showDone)h+=`<div class="list">${done.map(todoRow).join('')}</div>`}
@@ -590,8 +590,8 @@ const actions={
     openForm(it?'Edit time away':'Time away',[{name:'person',label:'Who',type:'select',options:PEOPLE,value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'to',label:'Last day away',type:'date',value:today()},{name:'note',label:'Note',ph:'e.g. Honolulu for work, back Sunday evening'}],it,
       v=>{if(v.to&&v.to<v.from)v.to=v.from;put({...(it||{}),id:it?it.id:uid(),type:'away',...v})},it?()=>del(it.id):null)},
   editTodo:el=>{const it=get(el.dataset.id);if(!it)return;
-    openForm('Edit to-do',[{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'}],it,
-      v=>put({...it,...v}),()=>del(it.id))},
+    openForm('Edit to-do',[{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],it,
+      v=>put({...it,...v,due:v.due||(v.time?today():'')}),()=>del(it.id))},
   filter:el=>{todoFilter=el.dataset.v;render()},
   tfilter:el=>{todayFilter=el.dataset.v;render()},
   toggleDone:()=>{showDone=!showDone;render()},
@@ -616,7 +616,7 @@ document.addEventListener('submit',e=>{const f=e.target;const k=f.dataset.form;i
   if(k==='grocery'){const items=groceryItems(v.text);if(items.length)put(...items);else if(v.text.trim())toast('Already on the list');setTimeout(()=>main.querySelector('[data-form=grocery] input')?.focus(),0)}
   if(k==='msg'&&v.text.trim()){const m={id:uid(),type:'msg',text:v.text.trim(),to:v.to||'Both',from:S.me||'',at:Date.now(),done:false};put(m);
     if(v.ping&&PUSH_URL&&S.key){const to=m.to==='Both'?PEOPLE.filter(p=>p!==S.me):[m.to];fetch(PUSH_URL+'/msg',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:S.key,to,from:S.me,text:m.text})}).then(r=>r.json()).then(r=>toast(r.sent?'Note sent':'Saved. Their phone hasn\'t turned on reminders yet.')).catch(()=>toast('Saved. Couldn\'t send it to their phone.'))}}
-  if(k==='todo'&&v.text.trim())put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due,done:false,createdAt:Date.now(),by:S.me})});
+  if(k==='todo'&&v.text.trim())put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due||(v.time?today():''),time:v.time||'',done:false,createdAt:Date.now(),by:S.me})});
 
 let toastT;function toast(m,undo){const t=document.getElementById('toast');t.textContent=m;
   if(undo){const b=document.createElement('button');b.textContent='Undo';b.className='undo';b.onclick=()=>{t.hidden=true;undo()};t.append(' ',b)}

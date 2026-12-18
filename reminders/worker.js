@@ -255,6 +255,12 @@ export function dueNotifications(items, now, sent, secret) {
     let people = list(a.who).filter(w => PEOPLE.includes(w)); if (!people.length) people = PEOPLE.filter(p => !away.includes(p));
     out.push({ key: k, people, data: { title: `${a.title} at ${clock(a.start)}`, body: a.place || (lead > 0 ? `In ${lead} minutes` : 'Starting now'), tag: k } });
   }
+  for (const t of live.filter(i => i.type === 'todo' && !i.done && i.due === d && i.time)) {
+    const late = now.min - mins(t.time), k = 't:' + t.id + '_' + d + '_' + t.time;
+    if (late < 0 || late >= 30 || sent.has(k)) continue;
+    const people = PEOPLE.includes(t.who) ? [t.who] : PEOPLE;
+    out.push({ key: k, people, data: { title: t.text, body: `To-do for ${clock(t.time)}`, tag: k, url: '#todos' } });
+  }
   return out;
 }
 
