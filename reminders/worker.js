@@ -293,14 +293,11 @@ async function checkKey(env, key) {
 
 
 /* ======================================================================
-   Other apps on the same service: hilo-panjika (pj:) and Aloha ʻĪlio (al:)
+   Other personal app on the same service: hilo-panjika (pj:)
    Anyone can opt in from the app; each subscription keeps its own choices.
    ====================================================================== */
 const PJ_DATA = 'https://lewisdiwinslio.github.io/hilo-panjika/data/hilo.json';
 const PJ_APP = 'https://lewisdiwinslio.github.io/hilo-panjika/';
-const AL_DATA = 'https://script.google.com/macros/s/AKfycbySBr33UPnoy-7VDKZb3mqH4psjYYFgnig3duWLYoFYyAJ7jQSJZ4-ut1cCaKKPLMI_YQ/exec';
-const AL_APP = 'https://lewisdiwinslio.github.io/aloha-ilio-adopt/';
-const AL_NAME = 'Aloha ʻĪlio Rescue';
 
 const addDay = (d, n) => { const x = parse(d); x.setDate(x.getDate() + n); return ymd(x); };
 const hm = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : null; };
@@ -338,50 +335,19 @@ async function runPanjika(env, now) {
   return n;
 }
 
-// --- Aloha ʻĪlio: new dogs, adoption events the day before, favorites that go pending or find a home
-const alVisible = d => d && d.name && !/adopted|hidden|hold/i.test(d.status || '');
-const alDogUrl = d => AL_APP + '#/dog/' + encodeURIComponent(d.id);
-export function alohaDue(data, prev, now) {
-  const dogs = (data.dogs || []).filter(alVisible), out = [];
-  const known = prev.known || null, status = prev.status || {};
-  const ids = new Set(dogs.map(d => String(d.id)));
-  if (known) {
-    const fresh = dogs.filter(d => !known.includes(String(d.id)));
-    if (fresh.length === 1) { const d = fresh[0]; out.push({ key: 'al:new:' + d.id, pref: 'newdogs', data: { title: `Meet ${d.name}`, body: d.tagline || `${d.name} just arrived at ${AL_NAME} and is looking for a home.`, tag: 'al-new-' + d.id, url: alDogUrl(d) } }); }
-    else if (fresh.length > 1) out.push({ key: 'al:new:' + fresh.map(d => d.id).sort().join(','), pref: 'newdogs', data: { title: `${fresh.length} new dogs to meet`, body: fresh.map(d => d.name).join(', ') + ' just arrived and are looking for homes.', tag: 'al-new', url: AL_APP } });
-    for (const d of dogs) { const was = status[d.id]; if (was && !/pending/i.test(was) && /pending/i.test(d.status || '')) out.push({ key: 'al:pend:' + d.id, fav: String(d.id), data: { title: `${d.name} has an adoption pending`, body: 'Someone has applied. Tap to meet other dogs still waiting for a home.', tag: 'al-fav-' + d.id, url: AL_APP } }); }
-    const adoptedNews = (data.news || []).filter(n => /adopt/i.test(n.kind || '') || /found a home/i.test(n.title || ''));
-    for (const id of known) if (!ids.has(id)) {
-      const name = (prev.names || {})[id]; if (!name) continue;
-      if (adoptedNews.some(n => String(n.dog || n.title || '').toLowerCase().includes(name.toLowerCase())))
-        out.push({ key: 'al:home:' + id, fav: id, data: { title: `${name} found a home!`, body: 'Thank you for caring. Tap to meet other dogs still waiting.', tag: 'al-fav-' + id, url: AL_APP } });
-    }
-  }
-  const tomorrow = addDay(now.date, 1);
-  if (now.min >= 9 * 60 && now.min < 12 * 60) for (const e of data.events || []) {
-    if (String(e.date || '').slice(0, 10) !== tomorrow || !e.title) continue;
-    const when = [e.start, e.end].filter(Boolean).join('–'), where = e.place || e.address || '';
-    out.push({ key: 'al:ev:' + tomorrow + ':' + e.title, pref: 'events', data: { title: `Tomorrow: ${e.title}`, body: [when, where].filter(Boolean).join(', ') || 'Adoption event', tag: 'al-ev-' + tomorrow, url: AL_APP + '#/events' } });
-  }
-  const next = { known: [...ids], status: Object.fromEntries(dogs.map(d => [String(d.id), d.status || ''])), names: { ...(prev.names || {}), ...Object.fromEntries(dogs.map(d => [String(d.id), d.name])) } };
-  return { out, next };
-}
-async function runAloha(env, now) {
-  const data = await (await fetch(AL_DATA + '?t=' + Date.now())).json();
-  if (!data || !Array.isArray(data.dogs) || !data.dogs.length) return 0; // don't treat a failed load as "all dogs gone"
-  const prev = (await env.REM.get('state:al', 'json')) || {};
-  const { out, next } = alohaDue(data, prev, now);
+const APPS = { pj: { name: 'Hilo Pañjikā', prefs: ['eve', 'morn', 'brk'] } };
+// Aloha ʻĪlio has its own service now. This wipes anything of its that this one ever stored, once.
+async function purgeAloha(env) {
+  if (await env.REM.get('purged:al')) return 0;
   let n = 0;
-  for (const x of out) {
-    if (!(await once(env, x.key, 30))) continue;
-    const subs = await subsWhere(env, 'al:', s => s.prefs && (x.fav ? s.prefs.favs && (s.favs || []).map(String).includes(x.fav) : s.prefs[x.pref]));
-    n += await pushTo(env, subs, x.data);
+  for (const prefix of ['al:', 'sent:al:', 'state:al', 'al:state']) {
+    let cursor;
+    do { const l = await env.REM.list({ prefix, cursor }); cursor = l.list_complete ? null : l.cursor; for (const k of l.keys) { await env.REM.delete(k.name); n++; } } while (cursor);
   }
-  await env.REM.put('state:al', JSON.stringify(next));
+  await env.REM.put('purged:al', '1');
   return n;
 }
 
-const APPS = { pj: { name: 'Hilo Pañjikā', prefs: ['eve', 'morn', 'brk'] }, al: { name: AL_NAME, prefs: ['newdogs', 'events', 'favs'] } };
 async function appRoute(env, app, action, b) {
   const cfg = APPS[app]; if (!cfg) return json({ error: 'not found' }, 404);
   const ep = b.sub ? b.sub.endpoint : b.endpoint; if (!ep) return json({ error: 'bad request' }, 400);
@@ -413,7 +379,7 @@ export default {
       if (url.pathname === '/vapid') return json({ key: (await vapid(env)).pub });
       if (req.method !== 'POST') return json({ ok: true, app: 'ʻOhana reminders' });
       const b = await req.json().catch(() => ({}));
-      const m = url.pathname.match(/^\/(pj|al)\/(subscribe|unsubscribe|favs|test)$/); if (m) return appRoute(env, m[1], m[2], b);
+      const m = url.pathname.match(/^\/(pj)\/(subscribe|unsubscribe|favs|test)$/); if (m) return appRoute(env, m[1], m[2], b);
       if (url.pathname === '/subscribe') {
         if (!(await checkKey(env, b.key))) return json({ error: 'wrong key' }, 403);
         if (!PEOPLE.includes(b.person) || !b.sub || !b.sub.endpoint || !b.sub.keys) return json({ error: 'bad request' }, 400);
@@ -445,6 +411,6 @@ export default {
   },
   async scheduled(evt, env, ctx) {
     await ensureSecret(env); const now = hawaiiNow();
-    ctx.waitUntil(Promise.allSettled([runReminders(env), runPanjika(env, now), runAloha(env, now)]));
+    ctx.waitUntil(Promise.allSettled([runReminders(env), runPanjika(env, now), purgeAloha(env)]));
   },
 };
