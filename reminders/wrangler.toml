@@ -1,0 +1,11 @@
+name = "ohana-reminders"
+main = "worker.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[kv_namespaces]]
+binding = "REM"
+id = "293de1041d054c7aacdfd2d418f89b20"
