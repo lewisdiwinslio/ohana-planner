@@ -109,7 +109,6 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 <main id="main"></main>
 <nav id="tabs">
   <button data-action="tab" data-tab="today">Today</button>
-  <button data-action="tab" data-tab="away">Calendar</button>
   <button data-action="tab" data-tab="dogs">Dogs</button>
   <button data-action="tab" data-tab="meals">Meals</button>
   <button data-action="tab" data-tab="todos">Lists</button>
@@ -579,7 +578,8 @@ function render(){
 const sheet=document.getElementById('sheet'),form=document.getElementById('form');
 let formHist=false,ownBack=0;
 function closeForm(fromPop){if(sheet.hidden)return;sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
-addEventListener('popstate',()=>{if(ownBack>0){ownBack--;return}if(!sheet.hidden){formHist=false;closeForm(true)}});
+let calHist=false;
+addEventListener('popstate',()=>{if(ownBack>0){ownBack--;return}if(!sheet.hidden){formHist=false;closeForm(true);return}if(calHist&&tab==='away'){calHist=false;tab='today';render();scrollTo(0,0)}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeForm()});
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeForm()});
 function openForm(title,fields,vals,onSave,onDelete){vals=vals||{};
@@ -613,7 +613,7 @@ const actions={
       v=>saveCare(kind,v,it),it?()=>{del(it.id);all('doglog').filter(l=>l.care===it.id).forEach(l=>del(l.id))}:null)},
   returnSave:el=>{const a=get(el.dataset.id);if(!a)return;const keep=[...el.closest('.card').querySelectorAll('input[data-key]')].filter(x=>x.checked).map(x=>x.dataset.key);put({...a,keep});toast('Saved')},
   returnReset:el=>{const a=get(el.dataset.id);if(!a)return;const b={...a};delete b.keep;put(b)},
-  tab:el=>{tab=el.dataset.tab;closeForm();render();scrollTo(0,0)},
+  tab:el=>{const t=el.dataset.tab;if(t==='away'&&tab!=='away'){history.pushState({cal:1},'');calHist=true}else if(t!=='away'&&calHist){calHist=false;ownBack++;history.back()}tab=t;closeForm();render();scrollTo(0,0)},
   sync:()=>sync(true),
   wk:el=>{weekStart=addDays(weekStart,7*Number(el.dataset.n));render()},
   meal:el=>{const d=el.dataset.date,s=el.dataset.slot,id=mealId(d,s),it=get(id),fast=!!fastOn(d);
