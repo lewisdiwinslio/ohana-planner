@@ -136,6 +136,13 @@ body.zen::before{content:"";position:fixed;inset:0;z-index:-1;background:
   linear-gradient(180deg,#CFEAE6 0%,#E3F1EC 34%,#F3F7F3 70%,#F6F8F4 100%)}
 @media (prefers-color-scheme:dark){body.zen{--bg:#0B1D21;--card:rgba(22,46,50,.66);--solid:#14292D;--ink:#E7F3F1;--sub:#93AEB0;--line:rgba(231,243,241,.08);--green:#7ED8CC;--soft:rgba(126,216,204,.12);--coral:#F08A74;--alert:rgba(240,138,116,.14);--warn:rgba(242,193,78,.16);--note:rgba(126,216,204,.10);--palm:#7BC79A}
   body.zen::before{background:radial-gradient(120% 60% at 85% -10%,rgba(240,160,110,.16),transparent 60%),radial-gradient(90% 55% at 0% 0%,rgba(60,150,145,.35),transparent 65%),linear-gradient(180deg,#0E2B2F 0%,#0B1D21 55%,#0A1A1D 100%)}}
+body.zen .skyhero{position:absolute;top:0;left:0;right:0;height:min(62vw,430px);z-index:-1;background:url(img/sky.jpg) center 30%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 45%,transparent 100%)}
+body.zen .skyhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(238,245,242,.35) 70%,rgba(238,245,242,.6))}
+@media (prefers-color-scheme:dark){body.zen .skyhero::after{background:linear-gradient(180deg,rgba(8,24,28,.45),rgba(11,29,33,.6) 70%,rgba(11,29,33,.8))}}
+body:not(.zen) .skyhero{display:none}
+body.zen .hello,body.zen .dateline{text-shadow:0 1px 14px rgba(255,255,255,.85),0 0 2px rgba(255,255,255,.6)}body.zen .dateline .date{color:var(--ink);opacity:.75}
+@media (prefers-color-scheme:dark){body.zen .hello,body.zen .dateline{text-shadow:0 1px 14px rgba(0,0,0,.6)}body.zen .dateline .date{color:var(--ink)}}
 body.zen header{background:transparent;border-bottom:0;-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
 body.zen header h1{font-size:27px;font-weight:500;letter-spacing:-.02em}
 body.zen header button{color:var(--ink);font-weight:600;font-size:13px;background:var(--card);border:1px solid rgba(255,255,255,.7);border-radius:99px;padding:7px 12px;margin-left:4px}
@@ -187,6 +194,7 @@ body.zen details.fold>summary{font-weight:600}
 </style>
 </head>
 <body>
+<div class="skyhero" aria-hidden="true"></div>
 <header><h1 id="title">Today</h1><span id="status"></span><button data-action="tab" data-tab="search">Search</button><button data-action="sync">Sync</button><button data-action="tab" data-tab="settings">Settings</button></header>
 <main id="main"></main>
 <nav id="tabs">
@@ -639,7 +647,8 @@ function vSettings(){
   <button class="btn" data-action="saveSync">Save and sync</button>
   <span class="sub" style="margin-top:8px">${S.url?(S.lastSync?'Last synced '+new Date(S.lastSync).toLocaleString():'Not synced yet'):'Not set up: everything stays on this phone only.'}${S.queue.length?' · '+S.queue.length+' change(s) waiting':''}</span>${S.lastSync?'<button class="link" data-action="editSync">Done</button>':''}</div>`}
   <h2>Reminders</h2><div class="card" id="remcard">${remCard()}</div>
-  <h2>Backup</h2><div class="card"><div class="quick" style="margin:0"><button class="btn" style="flex:1" data-action="export">Download a backup</button><button class="btn" style="flex:1;background:var(--soft);color:var(--green)" data-action="restore">Restore a backup</button></div><span class="sub" style="margin-top:8px">Restoring adds back anything in the backup file. It doesn't delete what's already here.</span></div>`}
+  <h2>Backup</h2><div class="card"><div class="quick" style="margin:0"><button class="btn" style="flex:1" data-action="export">Download a backup</button><button class="btn" style="flex:1;background:var(--soft);color:var(--green)" data-action="restore">Restore a backup</button></div><span class="sub" style="margin-top:8px">Restoring adds back anything in the backup file. It doesn't delete what's already here.</span></div>
+  ${document.body.classList.contains('zen')?'<p class="empty" style="font-size:12px;margin-top:18px">Header photo by Raiatea Arcuri.</p>':''}`}
 
 /* ---------- reminders (Web Push) ---------- */
 const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
