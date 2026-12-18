@@ -46,6 +46,16 @@ a{color:var(--green);font-weight:600;cursor:pointer}
 .slot.blank .grow{color:var(--sub)}
 .hint{margin:-4px 0 12px;color:var(--sub);font-size:14px;line-height:1.4}
 details.more{margin:4px 0 8px}details.more summary{cursor:pointer;color:var(--green);font-weight:600;padding:8px 0;font-size:15px}
+.cal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px 4px;margin:4px 0 6px}
+.cal-h,.cal-g{display:grid;grid-template-columns:repeat(7,1fr)}.cal-h span{text-align:center;font-size:12px;color:var(--sub);font-weight:600;padding:2px 0 6px}
+.cal-d{border:0;background:none;color:var(--ink);font:inherit;padding:4px 0 3px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-radius:10px;min-height:46px}
+.cal-d .n{font-size:15px;width:30px;height:30px;line-height:30px;border-radius:50%;text-align:center}
+.cal-d.out{color:var(--sub);opacity:.5}.cal-d.today .n{box-shadow:inset 0 0 0 1.5px var(--green);font-weight:700}
+.cal-d.fast .n{background:var(--warn)}.cal-d.sel .n{background:var(--green);color:var(--card);font-weight:700}
+.dots{display:flex;gap:3px;height:6px}.dots i,.cal-key i{display:inline-block;width:6px;height:6px;border-radius:50%}
+i.p{background:var(--green)}i.d{background:var(--coral)}i.a{background:var(--sub)}
+.cal-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);margin:6px 6px 4px;justify-content:center}.cal-key span{display:flex;align-items:center;gap:5px}
+.fastkey{background:var(--warn);color:var(--ink);font-weight:500;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:10px}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .addslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.addslots:empty{display:none}.addslots button{border:1px dashed var(--line);background:none;color:var(--green);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
@@ -100,7 +110,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
   <button data-action="tab" data-tab="today">Today</button>
   <button data-action="tab" data-tab="dogs">Dogs</button>
   <button data-action="tab" data-tab="meals">Meals</button>
-  <button data-action="tab" data-tab="away">Plans</button>
+  <button data-action="tab" data-tab="away">Calendar</button>
   <button data-action="tab" data-tab="todos">Lists</button>
 </nav>
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
@@ -116,7 +126,7 @@ const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Yard','Upkeep','Appointment','Other'];
 const FREQS=['Daily','Certain weekdays','Monthly','Every few weeks','Every few months','Yearly','Once'];
 const KIND_ICON={};
-const TITLES={today:'Today',meals:'Meals',dogs:'Dogs',routines:'Routines',away:'Plans',todos:'Lists',settings:'Settings',search:'Search'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Dogs',routines:'Routines',away:'Calendar',todos:'Lists',settings:'Settings',search:'Search'};
 const LS='ohana.v1';
 const PUSH_URL='https://ohana-reminders.lewisdiwinslio.workers.dev';
 const main=document.getElementById('main');
@@ -408,9 +418,33 @@ function vPets(){const rs=routines(),d=today();
   h+=pastWeek(t=>isDog(t.for));
   return h}
 
+/* ---------- calendar ---------- */
+function annivOn(a,d){if(!a.date)return false;if(a.yearly!=='Yes')return a.date===d;return d>=a.date&&d.slice(5)===a.date.slice(5)}
+function billOn(b,d){return repeatsOn(b,d)&&!(b.freq==='Monthly'&&b.start&&d<b.start)}
+function dayItems(d){return {fast:fastOn(d),brk:brkOn(d),away:awayItems(d),plans:plansOn(d),
+  todos:all('todo').filter(t=>!t.done&&t.due===d).sort(byDue),bills:all('bill').filter(b=>billOn(b,d)),
+  dates:all('anniv').filter(a=>annivOn(a,d)),vax:all('vax').filter(v=>v.due===d)}}
+function calGrid(){const y=calMonth.getFullYear(),mo=calMonth.getMonth(),first=new Date(y,mo,1),start=addDays(first,-first.getDay()),t=today(),sel=calSel||t;
+  let h=`<div class="weeknav"><button data-action="calM" data-n="-1" aria-label="Previous month">Previous</button><b>${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button data-action="calM" data-n="1" aria-label="Next month">Next</button></div>`;
+  h+=`<div class="cal"><div class="cal-h">${['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-g">`;
+  for(let i=0;i<42;i++){const dt=addDays(start,i),d=ymd(dt),it=dayItems(d),inM=dt.getMonth()===mo;
+    if(i>=35&&!inM&&dt.getDay()===0)break;
+    const dots=[it.plans.length||it.away.length?'p':'',it.todos.length||it.vax.length||it.bills.some(b=>b.autopay!=='Yes'&&!get(paidId(b,d)))?'d':'',it.dates.length?'a':''].filter(Boolean);
+    h+=`<button class="cal-d ${inM?'':'out'} ${d===t?'today':''} ${d===sel?'sel':''} ${it.fast?'fast':''}" data-action="calDay" data-v="${d}" aria-label="${fmt(d)}"><span class="n">${dt.getDate()}</span><span class="dots">${dots.map(x=>`<i class="${x}"></i>`).join('')}</span></button>`}
+  h+=`</div><p class="cal-key"><span><i class="p"></i>Plans, time away</span><span><i class="d"></i>Due</span><span><i class="a"></i>Dates</span><span><b class="fastkey">12</b>Ekādaśī</span></p></div>`;
+  return h}
+function dayAgenda(d){const it=dayItems(d);let rows='';
+  if(it.fast)rows+=`<div class="card note" style="margin:0 0 8px"><b>${esc(it.fast)}</b><span class="sub">Grain-free meals.</span></div>`;
+  if(it.brk)rows+=`<div class="card note" style="margin:0 0 8px">Break fast ${esc(brkTxt(it.brk))}</div>`;
+  let list_=it.away.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')
+    +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(vaxRow).join('');
+  rows+=list_?`<div class="list">${list_}</div>`:'<p class="empty">Nothing on this day.</p>';
+  return `<h2>${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
+  <div class="addslots" style="margin-top:10px"><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
 function vAway(){const d0=today();
-  let h='';
-  h+=`<div class="quick"><button class="btn" style="flex:1" data-action="editPlan">+ Add a plan</button><button class="btn" style="flex:1;background:var(--card);color:var(--green);border:1px solid var(--line)" data-action="editAway">+ Time away</button></div>`;
+  let h=calGrid();
+  if(calSel&&calSel!==d0)return h+dayAgenda(calSel)+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d0}">Back to upcoming</button>`;
+  h+=`<div class="quick" style="margin-top:14px"><button class="btn" style="flex:1" data-action="editPlan">+ Add a plan</button><button class="btn" style="flex:1;background:var(--card);color:var(--green);border:1px solid var(--line)" data-action="editAway">+ Time away</button></div>`;
   const gaps=sitterGaps(45);
   if(gaps.length)h+=`<div class="card alert"><b>Sitter needed for Nani & Chully</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
   let days='';
@@ -427,7 +461,7 @@ function vAway(){const d0=today();
   if(rep.length&&showRep)h+=`<button class="link" data-action="repPlans">Hide repeating plans</button>`+section('Repeating plans',rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join(''));
   return h}
 
-let homeSec='To-dos',showDogRt=false,showRep=false,editSync=false;
+let homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
 function msgRow(m){return `<div class="row ${m.done?'done':''}"><input type="checkbox" data-change="msgcheck" data-id="${m.id}" ${m.done?'checked':''}>
   <span class="grow" data-action="editMsg" data-id="${m.id}"><span class="t">${esc(m.text)}</span><span class="sub">From ${esc(m.from||'someone')}${m.to&&m.to!=='Both'?' to '+esc(m.to):''}, ${new Date(m.at).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})}</span></span></div>`}
 function billRow(b,due){const n=due?daysTo(due):99;
@@ -619,7 +653,7 @@ const actions={
     openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it,
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
   editPlan:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    const vals=it||{who:S.me||'',date:today(),repeat:'Once',kind:'Other',overnight:'No'};
+    const vals=it||{who:S.me||'',date:el.dataset.date||today(),repeat:'Once',kind:'Other',overnight:'No'};
     openForm(it?'Edit plan':'New plan',[
       {type:'hint',text:'Something you go to at a set time. For a job to get done, add a to-do instead.'},
       {name:'title',label:'What',required:true,ph:'e.g. Temple, Dog park, Ballet class, Hilo work trip'},
@@ -640,6 +674,10 @@ const actions={
   pfilter:el=>{planFilter=el.dataset.v;render()},
   homeSec:el=>{homeSec=el.dataset.v;render()},
   dogRt:()=>{showDogRt=!showDogRt;render()},
+  calM:el=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.n),1);render()},
+  calDay:el=>{const d=el.dataset.v;calSel=calSel===d&&d!==today()?today():d;const x=parse(calSel);if(x.getMonth()!==calMonth.getMonth()||x.getFullYear()!==calMonth.getFullYear())calMonth=new Date(x.getFullYear(),x.getMonth(),1);render()},
+  newTodo:el=>openForm('New to-do',[{type:'hint',text:'A one-off job. For something that repeats, add a routine instead.'},{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE],value:S.me||'Either'},{name:'due',label:'Due',type:'date',value:el.dataset.date||today()},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],{},
+    v=>put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due||(v.time?today():''),time:v.time||'',done:false,createdAt:Date.now(),by:S.me})),
   editSync:()=>{editSync=!editSync;render()},
   repPlans:()=>{showRep=!showRep;render()},
   addStaple:el=>{const x=get(el.dataset.id);if(!x)return;const it=groceryItems(x.text);if(it.length){put(...it);toast(`${x.text} added to the list`)}else toast('Already on the list')},
@@ -682,7 +720,7 @@ const actions={
     openForm(it?'Edit goal':'New goal',[{name:'title',label:'Goal',required:true,ph:'e.g. Save for Kauaʻi trip, build garden beds'},{name:'by',label:'By when (optional)',type:'date'},{name:'notes',label:'Notes (optional)',type:'textarea'}],it,
       v=>put({...(it||{done:false}),id:it?it.id:uid(),type:'goal',...v,title:v.title.trim()}),it?()=>del(it.id):null)},
   editAway:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'leave',label:'Leaving at (optional, first day)',type:'time'},{name:'to',label:'Last day away',type:'date',value:today()},{name:'back',label:'Back at (optional, last day)',type:'time'},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
+    openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:el.dataset.date||today(),required:true},{name:'leave',label:'Leaving at (optional, first day)',type:'time'},{name:'to',label:'Last day away',type:'date',value:el.dataset.date||today()},{name:'back',label:'Back at (optional, last day)',type:'time'},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
       v=>{if(v.to&&v.to<v.from)v.to=v.from;const n={...(it||{}),id:it?it.id:uid(),type:'away',...v};if(it&&(it.to!==v.to||it.person!==v.person))delete n.keep;put(n)},it?()=>del(it.id):null)},
   editTodo:el=>{const it=get(el.dataset.id);if(!it)return;
     openForm('Edit to-do',[{type:'hint',text:'A one-off job. For something that repeats, add a routine instead.'},{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],it,
