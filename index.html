@@ -79,7 +79,7 @@ nav button.on{color:var(--green);font-weight:700}
   <button data-action="tab" data-tab="today"><span>☀︎</span>Today</button>
   <button data-action="tab" data-tab="meals"><span>🍲</span>Meals</button>
   <button data-action="tab" data-tab="dogs"><span>🐾</span>Routines</button>
-  <button data-action="tab" data-tab="away"><span>✈︎</span>Away</button>
+  <button data-action="tab" data-tab="away"><span>📅</span>Plans</button>
   <button data-action="tab" data-tab="todos"><span>✓</span>To-dos</button>
 </nav>
 <div id="sheet" hidden><form id="form" autocomplete="off"></form></div>
@@ -94,7 +94,7 @@ const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Sat
 const FOR=['Both dogs',...DOGS,...PEOPLE,'Household'];
 const KINDS=['Walk','Feeding','Medication','Activity','Exercise','Grooming','Chore','Appointment','Other'];
 const KIND_ICON={Walk:'🦮',Feeding:'🥣',Medication:'💊',Activity:'🎯',Exercise:'🏃',Grooming:'🛁',Chore:'🧹',Appointment:'📅',Other:'•'};
-const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Away from home',todos:'To-dos',settings:'Settings'};
+const TITLES={today:'Today',meals:'Meals',dogs:'Routines',away:'Plans',todos:'To-dos',settings:'Settings'};
 const LS='ohana.v1';
 const main=document.getElementById('main');
 
@@ -123,7 +123,29 @@ const rangeTxt=(a,b)=>a===b?fmt(a):fmt(a)+' – '+fmt(b);
 
 /* ---------- logic ---------- */
 const other=p=>PEOPLE.find(x=>x!==p);
-function awayOn(d){return [...new Set(all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)).map(a=>a.person))]}
+function awayOn(d){const p=all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)).map(a=>a.person);
+  all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)).forEach(a=>list(a.who).forEach(w=>{if(PEOPLE.includes(w))p.push(w)}));
+  return [...new Set(p)]}
+/* ---------- plans / activities ---------- */
+const PLAN_KINDS=['Temple','Dog park','Class','Work','Trip','Social','Exercise','Errand','Appointment','Other'];
+const PLAN_ICON={Temple:'🛕','Dog park':'🐕',Class:'🩰',Work:'💼',Trip:'✈️',Social:'🎉',Exercise:'🏃',Errand:'🛒',Appointment:'📅',Other:'•'};
+const WHO_ALL=[...PEOPLE,...DOGS];
+function occursOn(a,d){if(!a.date||d<a.date)return false;
+  const x=parse(d),s0=parse(a.date);
+  if(a.repeat==='Weekly'||a.repeat==='Every 2 weeks'){
+    if(a.until&&d>a.until)return false;
+    const days=list(a.weekdays);if(!(days.length?days:[WEEKDAYS[s0.getDay()]]).includes(WEEKDAYS[x.getDay()]))return false;
+    if(a.repeat==='Every 2 weeks'){const wk=Math.floor((mondayOf(x)-mondayOf(s0))/(7*864e5));if(wk%2)return false}
+    return true}
+  if(a.repeat==='Monthly'){if(a.until&&d>a.until)return false;return x.getDate()===s0.getDate()}
+  return d<=(a.endDate||a.date)}
+function plansOn(d,filter){let ps=all('activity').filter(a=>occursOn(a,d));
+  if(filter&&filter!=='Everyone'){ps=ps.filter(a=>{const w=list(a.who);return filter==='Dogs'?w.some(x=>DOGS.includes(x)):w.includes(filter)})}
+  return ps.sort((a,b)=>String(a.start||'99').localeCompare(b.start||'99')||String(a.title).localeCompare(b.title))}
+function planTime(a,d){if(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once')){return d===a.date?(a.start?'from '+fmtClock(a.start):'starts'):d===a.endDate?(a.end?'until '+fmtClock(a.end):'ends'):'all day'}
+  return a.start?fmtClock(a.start)+(a.end?'–'+fmtClock(a.end):''):'Any time'}
+function planRow(a,d){const who=list(a.who);
+  return `<button class="row" data-action="editPlan" data-id="${a.id}"><span class="tag">${esc(planTime(a,d))}</span><span class="grow"><b>${PLAN_ICON[a.kind]||'•'} ${esc(a.title)}</b><span class="sub">${[a.place,who.length===WHO_ALL.length?'Everyone':who.join(', ')].filter(Boolean).map(esc).join(' · ')}${a.overnight==='Yes'?' · away overnight':''}</span></span></button>`}
 function sitterGaps(days){const out=[];let start=null,prev=null;
   for(let i=0;i<=days;i++){const d=ymd(addDays(new Date(),i));const both=awayOn(d).length>=2;
     if(both&&!start)start=d; if(!both&&start){out.push([start,prev]);start=null} prev=d}
@@ -173,7 +195,7 @@ function maybeSeed(){
 }
 
 /* ---------- views ---------- */
-let tab='today',weekStart=mondayOf(new Date()),showDone=false,todoFilter='All',todayFilter='Everyone';
+let tab='today',weekStart=mondayOf(new Date()),showDone=false,todoFilter='All',todayFilter='Everyone',planFilter='Everyone';
 const section=(title,inner)=>`<h2>${esc(title)}</h2><div class="list">${inner}</div>`;
 
 function dogRows(d){let ins=instances(d);
@@ -202,6 +224,7 @@ function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${fmt(d)
   if(next&&!gaps.length)h+=`<div class="card note">Next away: ${esc(next.person)}, ${rangeTxt(next.from,next.to||next.from)}</div>`;
   h+=`<h2>Routines today</h2><div class="chips" style="flex-wrap:wrap">${['Everyone',...PEOPLE,'Dogs'].map(p=>`<button data-action="tfilter" data-v="${p}" class="${todayFilter===p?'on':''}">${p}</button>`).join('')}</div><div class="list">${dogRows(d)}</div>`;
   const m=SLOTS.map(s=>{const it=get(mealId(d,s));return it&&it.text?`<button class="row" data-action="meal" data-date="${d}" data-slot="${s}"><span class="tag">${s}</span><span class="grow">${esc(it.text)}</span>${it.cook?`<span class="who">${esc(it.cook)}</span>`:''}</button>`:''}).join('');
+  const pt=plansOn(d);if(pt.length)h+=section('Plans today',pt.map(a=>planRow(a,d)).join(''));
   h+=section('Meals',m||`<p class="empty" style="padding:6px 8px">Nothing planned. <a data-action="tab" data-tab="meals">Plan meals</a></p>`);
   const td=all('todo').filter(t=>!t.done&&t.due&&t.due<=d).sort(byDue);
   h+=section('Due today',td.length?td.map(todoRow).join(''):'<p class="empty" style="padding:6px 8px">Nothing due.</p>');
@@ -232,13 +255,22 @@ function vDogs(){const rs=routines();
   h+=section('Notes, vet & doctor visits',notes.map(n=>`<button class="row" data-action="editNote" data-id="${n.id}"><span class="grow"><b>${esc(n.dog==='Both'?'Both dogs':n.dog)}</b> · ${fmt(n.date)}<span class="sub">${esc(n.text)}</span></span></button>`).join('')+`<button class="add" data-action="editNote">+ Add a note</button>`);
   return h}
 
-function vAway(){const d=today();const list=all('away').sort((a,b)=>a.from.localeCompare(b.from));
-  const cur=list.filter(a=>(a.to||a.from)>=d),past=list.filter(a=>(a.to||a.from)<d).slice(-5).reverse();
-  const both=a=>{for(let x=parse(a.from);ymd(x)<=(a.to||a.from);x=addDays(x,1))if(awayOn(ymd(x)).length>=2)return true;return false};
-  const row=a=>`<button class="row ${(a.to||a.from)<d?'past':''}" data-action="editAway" data-id="${a.id}"><span class="grow"><b>${esc(a.person)}</b> · ${rangeTxt(a.from,a.to||a.from)}${a.note?`<span class="sub">${esc(a.note)}</span>`:''}${both(a)?'<span class="sub" style="color:var(--coral)">Overlaps: both away, dogs need a sitter</span>':''}</span></button>`;
-  let h=`<p class="empty">Add trips, work travel or nights away. Dog duties move to whoever is home, and the app warns when you're both gone.</p>`;
-  h+=section('Coming up',cur.map(row).join('')+`<button class="add" data-action="editAway">+ Add time away</button>`);
-  if(past.length)h+=section('Recent',past.map(row).join(''));
+function vAway(){const d0=today();
+  let h=`<div class="chips" style="flex-wrap:wrap">${['Everyone',...PEOPLE,'Dogs'].map(p=>`<button data-action="pfilter" data-v="${p}" class="${planFilter===p?'on':''}">${p}</button>`).join('')}</div>`;
+  h+=`<div class="quick"><button class="btn" style="flex:1" data-action="editPlan">+ Add a plan</button><button class="btn" style="flex:1;background:var(--card);color:var(--green);border:1px solid var(--line)" data-action="editAway">+ Time away</button></div>`;
+  const gaps=sitterGaps(45);
+  if(gaps.length)h+=`<div class="card alert"><b>Sitter needed for Nani & Chully</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
+  let days='';
+  for(let i=0;i<14;i++){const d=ymd(addDays(new Date(),i));
+    const ps=plansOn(d,planFilter);
+    const aw=all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)&&(planFilter==='Everyone'||planFilter==='Dogs'||a.person===planFilter));
+    if(!ps.length&&!aw.length)continue;
+    days+=`<h2>${i===0?'Today':i===1?'Tomorrow':fmt(d)}</h2><div class="list">`+
+      aw.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>✈︎ ${esc(a.person)} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')+
+      ps.map(a=>planRow(a,d)).join('')+`</div>`}
+  h+=days||'<p class="empty">Nothing planned for the next two weeks.</p>';
+  const rep=all('activity').filter(a=>a.repeat&&a.repeat!=='Once'&&(!a.until||a.until>=d0));
+  if(rep.length)h+=section('Repeating',rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${PLAN_ICON[a.kind]||'•'} ${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join(''));
   return h}
 
 function vTodos(){let open=all('todo').filter(t=>!t.done);
@@ -321,6 +353,25 @@ const actions={
   editNote:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it,
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
+  editPlan:el=>{const it=el.dataset.id?get(el.dataset.id):null;
+    const vals=it||{who:S.me||'',date:today(),repeat:'Once',kind:'Other',overnight:'No'};
+    openForm(it?'Edit plan':'New plan',[
+      {name:'title',label:'What',required:true,ph:'e.g. Temple, Dog park, Ballet class, Hilo work trip'},
+      {name:'kind',label:'Kind',type:'select',options:PLAN_KINDS},
+      {name:'who',label:"Who's going",type:'checks',options:WHO_ALL},
+      {name:'place',label:'Where (optional)',ph:'e.g. Hilo, Keaʻau dog park'},
+      {name:'date',label:'Date (first date if it repeats)',type:'date',required:true},
+      {name:'start',label:'Starts (optional)',type:'time'},
+      {name:'end',label:'Ends (optional)',type:'time'},
+      {name:'repeat',label:'Repeats',type:'select',options:['Once','Weekly','Every 2 weeks','Monthly']},
+      {name:'weekdays',label:'On which days',type:'checks',options:WEEKDAYS,show:v=>v.repeat==='Weekly'||v.repeat==='Every 2 weeks'},
+      {name:'until',label:'Repeats until (optional)',type:'date',show:v=>v.repeat&&v.repeat!=='Once'},
+      {name:'endDate',label:'Last day (for trips over several days)',type:'date',show:v=>!v.repeat||v.repeat==='Once'},
+      {name:'overnight',label:'Away overnight? (dog duties move to whoever is home)',type:'select',options:['No','Yes'],show:v=>!v.repeat||v.repeat==='Once'},
+      {name:'notes',label:'Notes (optional)',type:'textarea'}],vals,
+      v=>{if(v.endDate&&v.endDate<v.date)v.endDate=v.date;if(v.repeat!=='Once'){v.endDate='';v.overnight='No'}
+        put({...(it||{}),id:it?it.id:uid(),type:'activity',...v,title:v.title.trim()})},it?()=>del(it.id):null)},
+  pfilter:el=>{planFilter=el.dataset.v;render()},
   editAway:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit time away':'Time away',[{name:'person',label:'Who',type:'select',options:PEOPLE,value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'to',label:'Until (last night away)',type:'date',value:today()},{name:'note',label:'Note',ph:'e.g. Honolulu for work, back Sunday evening'}],it,
       v=>{if(v.to&&v.to<v.from)v.to=v.from;put({...(it||{}),id:it?it.id:uid(),type:'away',...v})},it?()=>del(it.id):null)},
