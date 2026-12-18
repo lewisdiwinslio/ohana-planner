@@ -88,7 +88,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 @media (prefers-color-scheme:dark){.actions .primary{color:#121719}}
 .actions .danger{color:var(--coral)}
 .me{display:flex;gap:8px}.me button{flex:1}
-#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:calc(100% - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20}
 #toast[hidden]{display:none}
 #toast .undo{margin-left:10px;border:0;background:none;color:var(--soft);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .past{opacity:.55}
@@ -442,23 +442,22 @@ function dayAgenda(d){const it=dayItems(d);let rows='';
   let list_=it.away.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')
     +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(vaxRow).join('');
   rows+=list_?`<div class="list">${list_}</div>`:'<p class="empty">Nothing on this day.</p>';
-  return `<h2>${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
+  return `<h2>${d===today()?'Today, ':''}${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
   <div class="addslots" style="margin-top:10px"><button data-action="editTemple" data-date="${d}">+ Program</button><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
-function vAway(){const d0=today();
-  let h=calGrid();
-  if(calSel&&calSel!==d0)return h+dayAgenda(calSel)+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d0}">Back to upcoming</button>`;
-  h+=`<div class="quick" style="margin-top:14px"><button class="btn" style="flex:1" data-action="editPlan">+ Add a plan</button><button class="btn" style="flex:1;background:var(--card);color:var(--green);border:1px solid var(--line)" data-action="editAway">+ Time away</button></div>`;
+function vAway(){const d0=today(),sel=calSel||d0;
+  let h=calGrid()+dayAgenda(sel);
+  if(sel!==d0)return h+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d0}">Back to today</button>`;
   const gaps=sitterGaps(45);
   if(gaps.length)h+=`<div class="card alert"><b>Sitter needed for Nani & Chully</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
   let days='';
-  for(let i=0;i<14;i++){const d=ymd(addDays(new Date(),i));
+  for(let i=1;i<14;i++){const d=ymd(addDays(new Date(),i));
     const ps=plansOn(d,planFilter);
     const aw=all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)&&(planFilter==='Everyone'||planFilter==='Dogs'||a.person===planFilter));
     if(!ps.length&&!aw.length)continue;
     days+=`<h2>${i===0?'Today':i===1?'Tomorrow':fmt(d)}</h2><div class="list">`+
       aw.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')+
       ps.map(a=>planRow(a,d)).join('')+`</div>`}
-  h+=days||'<p class="empty">Nothing planned for the next two weeks.</p>';
+  h+=`<h2 style="margin-top:22px;font-size:15px;color:var(--ink)">Next two weeks</h2>`+(days||'<p class="empty">Nothing planned.</p>');
   const rep=all('activity').filter(a=>a.repeat&&a.repeat!=='Once'&&(!a.until||a.until>=d0));
   if(rep.length&&!showRep)h+=`<button class="card tap" data-action="repPlans" style="margin-top:18px"><b>Repeating plans (${rep.length})</b><span class="sub">${esc(rep.map(a=>a.title).join(', '))}</span></button>`;
   if(rep.length&&showRep)h+=`<button class="link" data-action="repPlans">Hide repeating plans</button>`+section('Repeating plans',rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join(''));
@@ -717,7 +716,7 @@ const actions={
     openForm(n,[{name:'breed',label:'Breed'},{name:'birthday',label:'Birthday (or best guess)',type:'date'},{name:'weight',label:'Weight (lb)'},{name:'microchip',label:'Microchip number'},{name:'vet',label:'Vet and phone',ph:'e.g. Keaʻau Animal Hospital, 808-…'},{name:'meds',label:'Current meds'},{name:'allergies',label:'Allergies or sensitivities'},{name:'food',label:'Food and amount'},{name:'notes',label:'Notes',type:'textarea',ph:'Behavior, sitter instructions, anything to remember'}],p,
       v=>put({...p,...v}))},
   editVax:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    openForm(it?'Edit':'Shot, license or checkup',[{name:'dog',label:'Dog',type:'select',options:DOGS},{name:'name',label:'What',type:'select',options:VAX},{name:'given',label:'Last done (optional)',type:'date'},{name:'due',label:'Next due',type:'date',required:true},{name:'notes',label:'Notes (optional)'}],it||{dog:DOGS[0],name:VAX[0]},
+    openForm(it?'Edit shot, license or checkup':'Shot, license or checkup',[{name:'dog',label:'Dog',type:'select',options:DOGS},{name:'name',label:'What',type:'select',options:VAX},{name:'given',label:'Last done (optional)',type:'date'},{name:'due',label:'Next due',type:'date',required:true},{name:'notes',label:'Notes (optional)'}],it||{dog:DOGS[0],name:VAX[0]},
       v=>put({...(it||{}),id:it?it.id:uid(),type:'vax',...v}),it?()=>del(it.id):null)},
   editBill:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit bill':'New bill',[
