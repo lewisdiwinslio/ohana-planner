@@ -164,7 +164,17 @@ function dogsAwayOn(items, d) {
   items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).forEach(a => { if (a.person === 'Both dogs') out.push(...DOGS); else if (DOGS.includes(a.person)) out.push(a.person); });
   return [...new Set(out)];
 }
-function pausedOn(t, items, d) { const da = dogsAwayOn(items, d); return da.includes(t.for) || (t.for === 'Both dogs' && DOGS.every(x => da.includes(x))); }
+function dogAwayAt(items, dog, d, m, anyTime) {
+  return items.some(a => { if (a.type !== 'away' || !(a.from <= d && d <= (a.to || a.from))) return false;
+    if (!(a.person === dog || (a.person === 'Both dogs' && DOGS.includes(dog)))) return false;
+    const s = d === a.from && a.leave ? mins(a.leave) : 0, e = d === (a.to || a.from) && a.back ? mins(a.back) : 1440;
+    return anyTime ? s === 0 && e === 1440 : m >= s && m < e; });
+}
+function pausedOn(t, items, d, time) {
+  const multi = t.times.length > 1, at = (!multi && t.at) || DEFAULT_TIME[time] || '09:00', any = time === 'Any time' && !(!multi && t.at);
+  const dogs = t.for === 'Both dogs' ? DOGS : DOGS.includes(t.for) ? [t.for] : [];
+  return dogs.length > 0 && dogs.every(x => dogAwayAt(items, x, d, mins(at), any));
+}
 function targetsFor(t, away) {
   const home = PEOPLE.filter(p => !away.includes(p));
   if (PEOPLE.includes(t.for)) return [t.for];
@@ -240,8 +250,9 @@ export function dueNotifications(items, now, sent, secret) {
   const byId = Object.fromEntries(live.map(i => [i.id, i]));
   const d = now.date, away = awayOn(live, d), out = [];
   for (const raw of live.filter(i => i.type === 'dogtask')) {
-    const t = norm(raw); if (!dueOn(t, d) || pausedOn(t, live, d)) continue;
+    const t = norm(raw); if (!dueOn(t, d)) continue;
     for (const time of t.times) {
+      if (pausedOn(t, live, d, time)) continue;
       const multi = t.times.length > 1, lid = 'log_' + t.id + '_' + d + (multi ? '_' + time : '');
       if (byId[lid]) continue; // already checked off
       const at = (!multi && t.at) || DEFAULT_TIME[time] || '09:00', due = mins(at), late = now.min - due;

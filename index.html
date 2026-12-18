@@ -21,6 +21,7 @@ h2{font-size:14px;font-weight:700;color:var(--sub);margin:24px 4px 8px}
 .date{margin:4px 4px 12px;font-size:18px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
 .card.warn{background:var(--warn);border-color:transparent}.card.alert{background:var(--alert);border-color:transparent;color:var(--coral)}.card.note{background:var(--note);border-color:transparent}
+.card.tap{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.card.alert.tap{color:var(--coral)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .list>.row:last-child{border-bottom:0}
@@ -139,7 +140,13 @@ const other=p=>PEOPLE.find(x=>x!==p);
 const awayItems=d=>all('away').filter(a=>a.from<=d&&d<=(a.to||a.from));
 const awayName=a=>a.person==='Both dogs'?DOGS.join(' & '):a.person;
 function dogsAwayOn(d){const out=[];awayItems(d).forEach(a=>{if(a.person==='Both dogs')out.push(...DOGS);else if(DOGS.includes(a.person))out.push(a.person)});return [...new Set(out)]}
-function pausedOn(t,d){const da=dogsAwayOn(d);return da.includes(t.for)||(t.for==='Both dogs'&&DOGS.every(x=>da.includes(x)))}
+const DEFAULT_TIME={Morning:'08:00',Midday:'12:00',Afternoon:'15:00',Evening:'18:00',Bedtime:'21:00','Any time':'09:00'};
+const hm2m=hm=>{const[h,m]=String(hm).split(':').map(Number);return h*60+(m||0)};
+// Is this dog away on day d at minute m? With anyTime, only if away the whole day.
+function dogAwayAt(dog,d,m,anyTime){return awayItems(d).some(a=>{if(!(a.person===dog||(a.person==='Both dogs'&&DOGS.includes(dog))))return false;
+  const s=d===a.from&&a.leave?hm2m(a.leave):0,e=d===(a.to||a.from)&&a.back?hm2m(a.back):1440;return anyTime?s===0&&e===1440:m>=s&&m<e})}
+function pausedOn(t,d,time){const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00'),any=time==='Any time'&&!(!multi&&t.at);
+  const dogs=t.for==='Both dogs'?DOGS:DOGS.includes(t.for)?[t.for]:[];return dogs.length>0&&dogs.every(x=>dogAwayAt(x,d,m,any))}
 function awayOn(d){const p=awayItems(d).map(a=>a.person).filter(x=>PEOPLE.includes(x));
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)).forEach(a=>list(a.who).forEach(w=>{if(PEOPLE.includes(w))p.push(w)}));
   return [...new Set(p)]}
@@ -201,7 +208,7 @@ const timeOrder=w=>{const i=WHEN.indexOf(w);return i<0?9:i};
 const bySlot=(a,b)=>timeOrder(a.times[0])-timeOrder(b.times[0])||String(a.at||'').localeCompare(b.at||'')||String(a.title).localeCompare(b.title);
 const logId=(tid,d,time,multi)=>'log_'+tid+'_'+d+(multi?'_'+time:'');
 function instances(d){const out=[];
-  routines().filter(t=>dueOn(t,d)&&!pausedOn(t,d)).forEach(t=>t.times.forEach(time=>out.push({t,time,lid:logId(t.id,d,time,t.times.length>1)})));
+  routines().filter(t=>dueOn(t,d)).forEach(t=>t.times.forEach(time=>pausedOn(t,d,time)||out.push({t,time,lid:logId(t.id,d,time,t.times.length>1)})));
   return out.sort((a,b)=>timeOrder(a.time)-timeOrder(b.time)||String(a.t.at||'').localeCompare(b.t.at||'')||String(a.t.title).localeCompare(b.t.title))}
 function routineSub(t){return [forTxt(t),t.details].filter(Boolean).map(esc).join(' · ')}
 const mealId=(d,s)=>'meal_'+d+'_'+s;
@@ -269,12 +276,15 @@ function todoRow(t){const late=t.due&&t.due<today()&&!t.done;
 function vToday(){const d=today(),away=awayOn(d);let h=`<p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>`;
   if(!S.me)h+=`<div class="card warn">Tell the app who you are in <a data-action="tab" data-tab="settings">Settings</a>, so check-offs show your name.</div>`;
   const dAway=dogsAwayOn(d),dogsGone=dAway.length===DOGS.length;
-  if(dAway.length)h+=`<div class="card note">${esc(dAway.join(' & '))} ${dAway.length>1?'are':'is'} away today. ${dAway.length>1?'Their routines are':esc(dAway[0])+"'s routines are"} paused.</div>`;
+  const thru=a=>{const last=a.to||a.from;return [a.from===d&&a.leave?'Leaving at '+fmtClock(a.leave):'',last===d?(a.back?'Back today at '+fmtClock(a.back):'Last day away is today'):'Back '+fmt(last)+(a.back?' at '+fmtClock(a.back):'')].filter(Boolean).join('. ')};
+  awayItems(d).forEach(a=>{const dog=a.person==='Both dogs'||DOGS.includes(a.person),nm=awayName(a);
+    const extra=dog?'Routines paused.':(away.length===1&&!dogsGone?`${other(a.person)} has the dogs.`:'');
+    h+=`<button class="card note tap" data-action="editAway" data-id="${a.id}"><b>${esc(nm)} away</b><span class="sub">${esc([thru(a),a.note].filter(Boolean).join('. '))}${extra?'<br>'+esc(extra):''}</span></button>`});
+  all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)&&list(a.who).some(w=>PEOPLE.includes(w))).forEach(a=>{
+    h+=`<button class="card note tap" data-action="editPlan" data-id="${a.id}"><b>${esc(list(a.who).filter(w=>PEOPLE.includes(w)).join(' & '))} away: ${esc(a.title)}</b><span class="sub">${esc([a.place,a.endDate&&a.endDate>d?'Through '+fmt(a.endDate):''].filter(Boolean).join('. '))}</span></button>`});
   if(away.length>=2&&!dogsGone)h+=`<div class="card alert"><b>You're both away today.</b> ${esc(DOGS.filter(x=>!dAway.includes(x)).join(' & '))} need${DOGS.filter(x=>!dAway.includes(x)).length>1?'':'s'} a sitter.</div>`;
-  else if(away.length>=2)h+=`<div class="card note">You're both away today.</div>`;
-  else if(away.length)h+=`<div class="card note">${esc(away[0])} is away today.${dogsGone?'':` ${esc(other(away[0]))} has the dogs.`}</div>`;
   const gaps=sitterGaps(45).filter(g=>g[0]!==d);
-  if(gaps.length)h+=`<div class="card alert"><b>Sitter needed</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
+  if(gaps.length)h+=`<button class="card alert tap" data-action="tab" data-tab="away"><b>Sitter needed</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></button>`;
   const nexts=[...all('away').filter(a=>a.from>d).map(a=>({who:a.person,from:a.from,to:a.to||a.from})),
     ...all('activity').filter(a=>a.overnight==='Yes'&&a.date>d).map(a=>({who:list(a.who).filter(w=>PEOPLE.includes(w)).join(' & '),from:a.date,to:a.endDate||a.date}))].filter(x=>x.who).sort((a,b)=>a.from.localeCompare(b.from));
   const next=nexts[0];
@@ -594,7 +604,7 @@ const actions={
     openForm(it?'Edit goal':'New goal',[{name:'title',label:'Goal',required:true,ph:'e.g. Save for Kauaʻi trip, build garden beds'},{name:'by',label:'By when (optional)',type:'date'},{name:'notes',label:'Notes (optional)',type:'textarea'}],it,
       v=>put({...(it||{done:false}),id:it?it.id:uid(),type:'goal',...v,title:v.title.trim()}),it?()=>del(it.id):null)},
   editAway:el=>{const it=el.dataset.id?get(el.dataset.id):null;
-    openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'to',label:'Last day away',type:'date',value:today()},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
+    openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:today(),required:true},{name:'leave',label:'Leaving at (optional, first day)',type:'time'},{name:'to',label:'Last day away',type:'date',value:today()},{name:'back',label:'Back at (optional, last day)',type:'time'},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
       v=>{if(v.to&&v.to<v.from)v.to=v.from;put({...(it||{}),id:it?it.id:uid(),type:'away',...v})},it?()=>del(it.id):null)},
   editTodo:el=>{const it=get(el.dataset.id);if(!it)return;
     openForm('Edit to-do',[{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],it,
