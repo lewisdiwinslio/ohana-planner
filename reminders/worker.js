@@ -139,7 +139,7 @@ export function repeatsOn(t, d) {
   } return false;
 }
 function dueOn(t, d) {
-  if (t.start && d < t.start && !(t.date && t.freq !== 'Once' && t.freq !== 'Daily')) return false; if (t.end && d > t.end) return false;
+  if (t.start && d < t.start && !(t.date && ['Every few weeks', 'Every few months', 'Yearly'].includes(t.freq))) return false; if (t.end && d > t.end) return false;
   return repeatsOn(t, d);
 }
 function occursOn(a, d) {
@@ -342,7 +342,7 @@ export function alohaDue(data, prev, now) {
 async function runAloha(env, now) {
   const data = await (await fetch(AL_DATA + '?t=' + Date.now())).json();
   if (!data || !Array.isArray(data.dogs) || !data.dogs.length) return 0; // don't treat a failed load as "all dogs gone"
-  const prev = (await env.REM.get('al:state', 'json')) || {};
+  const prev = (await env.REM.get('state:al', 'json')) || {};
   const { out, next } = alohaDue(data, prev, now);
   let n = 0;
   for (const x of out) {
@@ -350,7 +350,7 @@ async function runAloha(env, now) {
     const subs = await subsWhere(env, 'al:', s => s.prefs && (x.fav ? s.prefs.favs && (s.favs || []).map(String).includes(x.fav) : s.prefs[x.pref]));
     n += await pushTo(env, subs, x.data);
   }
-  await env.REM.put('al:state', JSON.stringify(next));
+  await env.REM.put('state:al', JSON.stringify(next));
   return n;
 }
 
