@@ -440,7 +440,7 @@ function dayAgenda(d){const it=dayItems(d);let rows='';
     +it.plans.map(a=>planRow(a,d)).join('')+it.todos.map(todoRow).join('')+it.bills.map(b=>billRow(b,get(paidId(b,d))?null:d)).join('')+it.dates.map(a=>datRow(a,d)).join('')+it.vax.map(vaxRow).join('');
   rows+=list_?`<div class="list">${list_}</div>`:'<p class="empty">Nothing on this day.</p>';
   return `<h2>${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>${rows}
-  <div class="addslots" style="margin-top:10px"><button data-action="editTemple" data-date="${d}">+ Temple program</button><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
+  <div class="addslots" style="margin-top:10px"><button data-action="editTemple" data-date="${d}">+ Program</button><button data-action="editPlan" data-date="${d}">+ Plan</button><button data-action="newTodo" data-date="${d}">+ To-do</button><button data-action="editAway" data-date="${d}">+ Time away</button></div>`}
 function vAway(){const d0=today();
   let h=calGrid();
   if(calSel&&calSel!==d0)return h+dayAgenda(calSel)+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d0}">Back to upcoming</button>`;
@@ -653,8 +653,8 @@ const actions={
     openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it,
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
   editTemple:el=>{const it=el.dataset.id?get(el.dataset.id):null,known=['NSA','RGM'];
-    const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Temple program',where:'NSA',date:el.dataset.date||today(),who:PEOPLE.join(','),prep:''};
-    openForm(it?'Edit temple program':'Temple program',[
+    const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Program',where:'NSA',date:el.dataset.date||today(),who:PEOPLE.join(','),prep:''};
+    openForm(it?'Edit program':'Program',[
       {name:'title',label:'What',required:true,ph:'e.g. Sunday feast, Gaura Pūrṇimā'},
       {name:'where',label:'Where',type:'select',options:['NSA','RGM','Somewhere else']},
       {name:'placeOther',label:'Where else',ph:'Place or address',show:v=>v.where==='Somewhere else'},
