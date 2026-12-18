@@ -156,17 +156,17 @@ function occursOn(a, d) {
   return d <= (a.endDate || a.date);
 }
 function awayOn(items, d) {
-  const p = items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).map(i => i.person).filter(x => PEOPLE.includes(x));
+  const p = items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from) && !(i.home && i.home <= d)).map(i => i.person).filter(x => PEOPLE.includes(x));
   items.filter(i => i.type === 'activity' && i.overnight === 'Yes' && occursOn(i, d)).forEach(a => list(a.who).forEach(w => { if (PEOPLE.includes(w)) p.push(w); }));
   return [...new Set(p)];
 }
 function dogsAwayOn(items, d) {
   const out = [];
-  items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from)).forEach(a => { if (a.person === 'Both dogs') out.push(...DOGS); else if (DOGS.includes(a.person)) out.push(a.person); });
+  items.filter(i => i.type === 'away' && i.from <= d && d <= (i.to || i.from) && !(i.home && i.home <= d)).forEach(a => { if (a.person === 'Both dogs') out.push(...DOGS); else if (DOGS.includes(a.person)) out.push(a.person); });
   return [...new Set(out)];
 }
 function dogAwayAt(items, dog, d, m, anyTime, key) {
-  return items.some(a => { if (a.type !== 'away' || !(a.from <= d && d <= (a.to || a.from))) return false;
+  return items.some(a => { if (a.type !== 'away' || !(a.from <= d && d <= (a.to || a.from)) || (a.home && a.home < d)) return false;
     if (!(a.person === dog || (a.person === 'Both dogs' && DOGS.includes(dog)))) return false;
     if (key && d === (a.to || a.from) && Array.isArray(a.keep)) return !a.keep.includes(key);
     const last = a.to || a.from, s = d === a.from && a.leave ? mins(a.leave) : 0, e = d === last ? (a.back ? mins(a.back) : a.from !== last ? 720 : 1440) : 1440; // no return time: assume midday

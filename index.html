@@ -65,9 +65,10 @@ main.withfab{padding-bottom:84px}
 details.fold{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 14px 8px}details.fold>summary{cursor:pointer;font-weight:600;padding:12px 0 6px;color:var(--ink)}
 .donefold>summary{list-style:none}.donefold>summary::-webkit-details-marker{display:none}.donefold[open]>summary{border-bottom:1px solid var(--line)}
 details>summary{user-select:none;-webkit-tap-highlight-color:transparent}
-.list{position:relative}[data-swipe]{touch-action:pan-y}
+main,.list{position:relative}[data-swipe]{touch-action:pan-y}
+.card.swiping{position:relative;z-index:1}
 .row.swiping{position:relative;z-index:1;background:var(--solid,var(--card));user-select:none}
-.swipehint{position:absolute;left:0;right:0;display:flex;align-items:center;padding:0 20px;background:var(--soft);color:var(--sub);font-weight:600;font-size:14px;z-index:0;transition:background .15s,color .15s}
+.swipehint{position:absolute;display:flex;align-items:center;padding:0 20px;background:var(--soft);color:var(--sub);font-weight:600;font-size:14px;z-index:0;transition:background .15s,color .15s}
 .swipehint.ready{background:var(--coral);color:#fff}
 .foldrow{color:var(--sub);font-size:14px;justify-content:center;width:100%;background:none;border:0;font:inherit;cursor:pointer}
 .kv{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-of-type{border-bottom:0}.kv span:first-child{color:var(--sub);min-width:84px}.kv span:last-child{flex:1;white-space:pre-wrap}
@@ -109,7 +110,7 @@ nav button.on{color:var(--green);border-top-color:var(--green)}
 .me{display:flex;gap:8px}.me button{flex:1}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:calc(100% - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:14px;z-index:20}
 #toast[hidden]{display:none}
-#toast .undo{pointer-events:auto;margin-left:10px;border:0;background:none;color:var(--soft);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+#toast .undo{pointer-events:auto;margin-left:12px;border:0;background:#fff;color:#0E2A2F;font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 14px;border-radius:99px;vertical-align:middle}
 .past{opacity:.55}
 .gf{display:inline-block;font-size:11px;font-weight:700;color:var(--green);background:var(--soft);padding:1px 7px;border-radius:99px;vertical-align:2px}
 .search{font-size:17px;padding:12px 14px;margin-bottom:12px}
@@ -253,9 +254,10 @@ const rangeTxt=(a,b)=>a===b?fmt(a):fmt(a)+' – '+fmt(b);
 
 /* ---------- logic ---------- */
 const other=p=>PEOPLE.find(x=>x!==p);
-const awayItems=d=>all('away').filter(a=>a.from<=d&&d<=(a.to||a.from));
+const awayItems=d=>all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)&&!(a.home&&a.home<d));
+const homeBy=(a,d)=>!!(a.home&&a.home<=d);
 const awayName=a=>a.person==='Both dogs'?DOGS.join(' & '):a.person;
-function dogsAwayOn(d){const out=[];awayItems(d).forEach(a=>{if(a.person==='Both dogs')out.push(...DOGS);else if(DOGS.includes(a.person))out.push(a.person)});return [...new Set(out)]}
+function dogsAwayOn(d){const out=[];awayItems(d).filter(a=>!homeBy(a,d)).forEach(a=>{if(a.person==='Both dogs')out.push(...DOGS);else if(DOGS.includes(a.person))out.push(a.person)});return [...new Set(out)]}
 const DEFAULT_TIME={Morning:'08:00',Midday:'12:00',Afternoon:'15:00',Evening:'18:00',Bedtime:'21:00','Any time':'09:00'};
 const hm2m=hm=>{const[h,m]=String(hm).split(':').map(Number);return h*60+(m||0)};
 // Is this dog away on day d at minute m? With anyTime, only if away the whole day.
@@ -269,7 +271,7 @@ function returnChoices(a,d){const dogs=a.person==='Both dogs'?DOGS:[a.person],ou
   routines().filter(t=>dueOn(t,d)&&(t.for==='Both dogs'?dogs.length===DOGS.length:dogs.includes(t.for))).forEach(t=>t.times.forEach(time=>{const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00');
     out.push({key:t.id+'|'+time,label:t.title+(multi||time!=='Any time'?' ('+((!multi&&t.at)?fmtClock(t.at):time.toLowerCase())+')':''),m,on:m>=hm2m(a.back||'12:00')})}));
   return out.sort((x,y)=>x.m-y.m)}
-function awayOn(d){const p=awayItems(d).map(a=>a.person).filter(x=>PEOPLE.includes(x));
+function awayOn(d){const p=awayItems(d).filter(a=>!homeBy(a,d)).map(a=>a.person).filter(x=>PEOPLE.includes(x));
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)).forEach(a=>list(a.who).forEach(w=>{if(PEOPLE.includes(w))p.push(w)}));
   return [...new Set(p)]}
 /* ---------- let out / fed ---------- */
@@ -434,12 +436,12 @@ function vToday(){const d=today(),away=awayOn(d);let h=(document.body.classList.
   h+=careCard();
   const dAway=dogsAwayOn(d),dogsGone=dAway.length===DOGS.length;
   const thru=a=>{const last=a.to||a.from;return [a.from===d&&a.leave?'Leaving at '+fmtClock(a.leave):'',last===d?(a.back?'Back today at '+fmtClock(a.back):'Last day away is today'):'Back '+fmt(last)+(a.back?' at '+fmtClock(a.back):'')].filter(Boolean).join('. ')};
-  awayItems(d).forEach(a=>{const dog=a.person==='Both dogs'||DOGS.includes(a.person),nm=awayName(a);
+  awayItems(d).filter(a=>!homeBy(a,d)).forEach(a=>{const dog=a.person==='Both dogs'||DOGS.includes(a.person),nm=awayName(a);
     if(dog&&(a.to||a.from)===d&&a.from!==d){const ch=returnChoices(a,d);
-      if(ch.length&&!Array.isArray(a.keep)){h+=`<div class="card note"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today${a.back?' at '+esc(fmtClock(a.back)):''}.</b><span class="sub" style="margin-bottom:6px">Which of ${a.person==='Both dogs'?'their':esc(nm)+"'s"} routines still need doing today?</span>${ch.map(c=>`<label class="check"><input type="checkbox" data-key="${esc(c.key)}" ${c.on?'checked':''}> ${esc(c.label)}</label>`).join('')}<button class="btn" style="margin-top:8px;width:100%" data-action="returnSave" data-id="${a.id}">Save</button></div>`;return}
-      if(ch.length){const n=ch.filter(c=>a.keep.includes(c.key)).length;h+=`<button class="card note tap" data-action="returnReset" data-id="${a.id}"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today</b><span class="sub">${n?`${n} of ${ch.length} routines today.`:'No routines today.'} Tap to change.</span></button>`;return}}
+      if(ch.length&&!Array.isArray(a.keep)){h+=`<div class="card note" data-swipe="away" data-id="${a.id}"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today${a.back?' at '+esc(fmtClock(a.back)):''}.</b><span class="sub" style="margin-bottom:6px">Which of ${a.person==='Both dogs'?'their':esc(nm)+"'s"} routines still need doing today?</span>${ch.map(c=>`<label class="check"><input type="checkbox" data-key="${esc(c.key)}" ${c.on?'checked':''}> ${esc(c.label)}</label>`).join('')}<button class="btn" style="margin-top:8px;width:100%" data-action="returnSave" data-id="${a.id}">Save</button></div>`;return}
+      if(ch.length){const n=ch.filter(c=>a.keep.includes(c.key)).length;h+=`<button class="card note tap" data-action="returnReset" data-id="${a.id}" data-swipe="away"><b>${esc(nm)} ${a.person==='Both dogs'?'come':'comes'} home today</b><span class="sub">${n?`${n} of ${ch.length} routines today.`:'No routines today.'} Tap to change.</span></button>`;return}}
     const extra=dog?'Routines paused.':(away.length===1&&!dogsGone?`${other(a.person)} has the dogs.`:'');
-    h+=`<button class="card note tap" data-action="editAway" data-id="${a.id}"><b>${esc(nm)} away</b><span class="sub">${esc([thru(a),a.note].filter(Boolean).join('. '))}${extra?'<br>'+esc(extra):''}</span></button>`});
+    h+=`<button class="card note tap" data-action="editAway" data-id="${a.id}" data-swipe="away"><b>${esc(nm)} away</b><span class="sub">${esc([thru(a),a.note].filter(Boolean).join('. '))}${extra?'<br>'+esc(extra):''}</span></button>`});
   all('activity').filter(a=>a.overnight==='Yes'&&occursOn(a,d)&&list(a.who).some(w=>PEOPLE.includes(w))).forEach(a=>{
     h+=`<button class="card note tap" data-action="editPlan" data-id="${a.id}"><b>${esc(list(a.who).filter(w=>PEOPLE.includes(w)).join(' & '))} away: ${esc(a.title)}</b><span class="sub">${esc([a.place,a.endDate&&a.endDate>d?'Through '+fmt(a.endDate):''].filter(Boolean).join('. '))}</span></button>`});
   if(away.length>=2&&!dogsGone)h+=`<div class="card alert"><b>You're both away today.</b> ${esc(DOGS.filter(x=>!dAway.includes(x)).join(' & '))} need${DOGS.filter(x=>!dAway.includes(x)).length>1?'':'s'} a sitter.</div>`;
@@ -940,10 +942,12 @@ document.addEventListener('submit',e=>{const f=e.target;const k=f.dataset.form;i
   if(k==='todo'&&v.text.trim())put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due||(v.time?today():''),time:v.time||'',done:false,createdAt:Date.now(),by:S.me})});
 
 /* ---------- swipe a row away ---------- */
-const SWIPE={rt:'Skip today',plan:'Skip this one',todo:'Delete',msg:'Clear'};
+const SWIPE={away:'Home now',rt:'Skip today',plan:'Skip this one',todo:'Delete',msg:'Clear'};
 function swipeDo(el){const k=el.dataset.swipe,id=el.dataset.id;try{localStorage.setItem('ohana.swiped','1')}catch(e){}
   if(k==='rt'){const lid=el.dataset.lid,t=get(id);put({id:lid,type:'doglog',taskId:id,date:el.dataset.date,time:el.dataset.time,skipped:true,by:S.me,at:Date.now()});toast(`${t?t.title:'Routine'} skipped for today`,()=>del(lid))}
   else if(k==='plan'){const a=get(id);if(!a)return;const prev={...a};put({...a,skip:[...list(a.skip),el.dataset.date].join(',')});toast(`${a.title} skipped on ${fmt(el.dataset.date)}`,()=>put(prev))}
+  else if(k==='away'){const a=get(id);if(!a)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+    put({...a,home:today(),to:today(),back:a.to===today()&&a.back&&a.back<hm?a.back:hm});toast(`${awayName(a)} ${a.person==='Both dogs'?'are':'is'} home`,()=>put({...a}))}
   else if(k==='todo'){const t=get(id);if(!t)return;del(id);toast('To-do deleted',()=>put({...t,deleted:false}))}
   else if(k==='msg'){const m=get(id);if(!m)return;put({...m,done:true});toast('Note cleared',()=>put({...m}))}
 }
@@ -959,7 +963,7 @@ function swipeDo(el){const k=el.dataset.swipe,id=el.dataset.id;try{localStorage.
   document.addEventListener('pointermove',e=>{if(!el||e.pointerId!==id)return;const mx=e.clientX-x0,my=e.clientY-y0;
     if(!on){if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){el=null;return}if(Math.abs(mx)<12)return;on=true;el.classList.add('swiping');
       hint=document.createElement('div');hint.className='swipehint';hint.textContent=SWIPE[el.dataset.swipe]||'Remove';const p=el.parentElement;
-      hint.style.top=el.offsetTop+'px';hint.style.height=el.offsetHeight+'px';p.appendChild(hint)}
+      const cs=getComputedStyle(el);hint.style.top=el.offsetTop+'px';hint.style.height=el.offsetHeight+'px';hint.style.left=el.offsetLeft+'px';hint.style.width=el.offsetWidth+'px';hint.style.borderRadius=cs.borderRadius;hint.style.marginTop=cs.marginTop;p.appendChild(hint)}
     dx=mx;el.style.transform=`translateX(${dx}px)`;if(hint){hint.style.justifyContent=dx>0?'flex-start':'flex-end';hint.classList.toggle('ready',Math.abs(dx)>el.offsetWidth*.32)}},true);
   document.addEventListener('pointerup',e=>{if(e.pointerId===id)end(false)},true);
   document.addEventListener('pointercancel',e=>{if(e.pointerId===id)end(true)},true);
