@@ -153,7 +153,7 @@ const DEFAULT_TIME={Morning:'08:00',Midday:'12:00',Afternoon:'15:00',Evening:'18
 const hm2m=hm=>{const[h,m]=String(hm).split(':').map(Number);return h*60+(m||0)};
 // Is this dog away on day d at minute m? With anyTime, only if away the whole day.
 function dogAwayAt(dog,d,m,anyTime,key){return awayItems(d).some(a=>{if(!(a.person===dog||(a.person==='Both dogs'&&DOGS.includes(dog))))return false;
-  if(d===(a.to||a.from)&&Array.isArray(a.keep))return !a.keep.includes(key);
+  if(key&&d===(a.to||a.from)&&Array.isArray(a.keep))return !a.keep.includes(key);
   const last=a.to||a.from,s=d===a.from&&a.leave?hm2m(a.leave):0,e=d===last?(a.back?hm2m(a.back):a.from!==last?720:1440):1440;return anyTime?s===0&&e===1440:m>=s&&m<e})}
 function pausedOn(t,d,time){const multi=t.times.length>1,m=hm2m((!multi&&t.at)||DEFAULT_TIME[time]||'09:00'),any=time==='Any time'&&!(!multi&&t.at);
   const dogs=t.for==='Both dogs'?DOGS:DOGS.includes(t.for)?[t.for]:[];return dogs.length>0&&dogs.every(x=>dogAwayAt(x,d,m,any,t.id+'|'+time))}
@@ -179,7 +179,7 @@ function careLine(kind){const ev=careEvents(kind),last=DOGS.map(x=>ev.find(e=>e.
   if(!last.some(Boolean))return `<b>${CARE[kind]}:</b> not logged yet`;
   if(last.every(e=>e===last[0]))return `<b>${CARE[kind]}</b> ${esc(lastLine(last[0]))}`;
   return `<b>${CARE[kind]}</b><br>`+DOGS.map((x,i)=>`${esc(x)}: ${last[i]?esc(lastLine(last[i])):'not logged yet'}`).join('<br>')}
-function careCard(){const d=today(),home=DOGS.filter(x=>!dogAwayAt(x,d,nowMin(),false));
+function careCard(){const d=today(),home=DOGS.filter(x=>!dogAwayAt(x,d,0,true));
   if(!home.length)return '';
   return `<div class="card"><div class="quick" style="margin:0 0 10px"><button class="btn" style="flex:1" data-action="care" data-v="out">Let out</button><button class="btn" style="flex:1" data-action="care" data-v="fed">Fed</button></div>
   <div class="careline">${careLine('out')}</div><div class="careline">${careLine('fed')}</div></div>`}
@@ -574,7 +574,7 @@ const actions={
   care:el=>{const it=el.dataset.id?get(el.dataset.id):null,kind=it?it.kind:el.dataset.v,n=new Date(),t=it?new Date(it.at):n;
     const hm=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');
     openForm(it?'Edit: '+CARE[kind]:CARE[kind],[{name:'dogs',label:'Which dogs',type:'checks',options:DOGS},{name:'time',label:'Time',type:'time',required:true},{name:'date',label:'Date',type:'date',required:true},{name:'note',label:'Note (optional)',ph:kind==='fed'?'e.g. Half portion, skipped the rice':'e.g. Pooped, quick pee only'}],
-      {dogs:it?it.dogs:DOGS.filter(x=>!dogAwayAt(x,today(),nowMin(),false)).join(',')||DOGS.join(','),time:hm(t),date:ymd(t),note:it?it.note:''},
+      {dogs:it?it.dogs:DOGS.filter(x=>!dogAwayAt(x,today(),0,true)).join(',')||DOGS.join(','),time:hm(t),date:ymd(t),note:it?it.note:''},
       v=>saveCare(kind,v,it),it?()=>{del(it.id);all('doglog').filter(l=>l.care===it.id).forEach(l=>del(l.id))}:null)},
   returnSave:el=>{const a=get(el.dataset.id);if(!a)return;const keep=[...el.closest('.card').querySelectorAll('input[data-key]')].filter(x=>x.checked).map(x=>x.dataset.key);put({...a,keep});toast('Saved')},
   returnReset:el=>{const a=get(el.dataset.id);if(!a)return;const b={...a};delete b.keep;put(b)},
@@ -596,7 +596,7 @@ const actions={
     const text=`Here is our meal plan for the week and our grocery list. We live in Keaʻau on Hawaiʻi Island. Please suggest meals for the empty slots and give back a combined grocery list grouped by store section.\n\nMeals:\n${lines.join('\n')}\n\nGrocery list:\n${all('grocery').filter(g=>!g.done).map(g=>'- '+g.text).join('\n')||'(empty)'}`;
     try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into Claude.')}catch(e){prompt('Copy this for Claude:',text)}},
   editTask:el=>{const raw=el.dataset.id?get(el.dataset.id):null,it=raw?norm(raw):null;
-    const vals=it?{...it,kind:raw.kind||'',times:it.times.join(','),weekdays:it.weekdays.join(',')}:{for:el.dataset.for||S.me||'Household',times:'Morning',weekdays:''};
+    const vals=it?{...it,kind:raw.kind&&raw.kind!==norm({...raw,kind:''}).kind?raw.kind:'',times:it.times.join(','),weekdays:it.weekdays.join(',')}:{for:el.dataset.for||S.me||'Household',times:'Morning',weekdays:''};
     openForm(it?'Edit routine':'New routine',[
       {type:'hint',text:'Something you tick off on a schedule. A one-off job is a to-do; something you go to at a set time is a plan.'},
       {name:'title',label:'What',required:true,ph:'e.g. Evening walk, Thyroid pill, Yoga class'},
