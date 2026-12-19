@@ -903,7 +903,7 @@ const actions={
       v=>put({...(it||{done:false}),id:it?it.id:uid(),type:'goal',...v,title:v.title.trim()}),it?()=>del(it.id):null)},
   editAway:el=>{const it=el.dataset.id?get(el.dataset.id):null;
     openForm(it?'Edit time away':'Time away',[{name:'person',label:"Who's away",type:'select',options:[...PEOPLE,'Both dogs',...DOGS],value:S.me||PEOPLE[0]},{name:'from',label:'From',type:'date',value:el.dataset.date||today(),required:true},{name:'to',label:'Last day away',type:'date',value:el.dataset.date||today()},{name:'leave',label:'Leaving at (first day)',type:'time',more:true},{name:'back',label:'Back at (last day)',type:'time',more:true},{name:'note',label:'Note',ph:'e.g. Honolulu for work, or boarding at Hilo Pet Lodge'}],it,
-      v=>{if(v.to&&v.to<v.from)v.to=v.from;const n={...(it||{}),id:it?it.id:uid(),type:'away',...v};if(it&&(it.to!==v.to||it.person!==v.person))delete n.keep;put(n)},it?()=>del(it.id):null)},
+      v=>{if(v.to&&v.to<v.from)v.to=v.from;const n={...(it||{}),id:it?it.id:uid(),type:'away',...v};if(it&&(it.to!==v.to||it.person!==v.person))delete n.keep;delete n.home;put(n)},it?()=>del(it.id):null)},
   editTodo:el=>{const it=get(el.dataset.id);if(!it)return;
     openForm('Edit to-do',[{type:'hint',text:'A one-off job. For something that repeats, add a routine instead.'},{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE]},{name:'due',label:'Due',type:'date'},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],it,
       v=>put({...it,...v,due:v.due||(v.time?today():'')}),()=>del(it.id))},
