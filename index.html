@@ -839,7 +839,7 @@ const actions={
     openForm(it?'Edit note':'New note',[{name:'dog',label:'About',type:'select',options:[...DOGS,'Both',...PEOPLE,'Household']},{name:'date',label:'Date',type:'date',value:today()},{name:'text',label:'Note',type:'textarea',required:true,ph:'Vet or doctor visit, weight, dose change, anything to remember'}],it||{dog:el.dataset.dog||DOGS[0]},
       v=>put({...(it||{}),id:it?it.id:uid(),type:'dognote',...v}),it?()=>del(it.id):null)},
   editTemple:el=>{const it=el.dataset.id?get(el.dataset.id):null,known=['NSA','RGM'];
-    const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Program',where:'NSA',date:el.dataset.date||today(),who:PEOPLE.join(','),prep:''};
+    const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Program',where:'NSA',date:el.dataset.date||today(),start:'17:00',who:PEOPLE.join(','),prep:''};
     openForm(it?'Edit program':'Program',[
       {name:'title',label:'What',required:true,ph:'e.g. Sunday feast, Gaura Pūrṇimā'},
       {name:'where',label:'Where',type:'select',options:['NSA','RGM','Somewhere else']},
