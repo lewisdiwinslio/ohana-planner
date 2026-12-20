@@ -322,8 +322,9 @@ function plansOn(d,filter){let ps=all('activity').filter(a=>occursOn(a,d));
   return ps.sort((a,b)=>String(a.start||'99').localeCompare(b.start||'99')||String(a.title).localeCompare(b.title))}
 function planTime(a,d){if(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once')){return d===a.date?(a.start?'from '+fmtClock(a.start):'starts'):d===a.endDate?(a.end?'until '+fmtClock(a.end):'ends'):'all day'}
   return a.start?fmtClock(a.start):'Any time'}
+const PLACES={NSA:'New Śrīvāsa Aṅgana',RGM:'Rādhā Govinda Mandir'};const placeName=p=>PLACES[p]||p||'';
 function planRow(a,d){const who=list(a.who);
-  return `<button class="row" data-action="editPlan" data-id="${a.id}" data-swipe="plan" data-date="${d}"><span class="tag">${esc(planTime(a,d))}</span><span class="grow"><b>${esc(a.title)}</b><span class="sub">${[a.start&&a.end&&!(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once'))?'until '+fmtClock(a.end):'',a.place,who.length===WHO_ALL.length?'Everyone':who.join(', ')].filter(Boolean).map(esc).join(' · ')}${a.overnight==='Yes'?' · away overnight':''}${a.prep?`<br>${esc(list(a.prep).join(', '))}`:''}</span></span></button>`}
+  return `<button class="row" data-action="editPlan" data-id="${a.id}" data-swipe="plan" data-date="${d}"><span class="tag">${esc(planTime(a,d))}</span><span class="grow"><b>${esc(a.title)}</b><span class="sub">${[a.start&&a.end&&!(a.endDate&&a.endDate!==a.date&&(!a.repeat||a.repeat==='Once'))?'until '+fmtClock(a.end):'',placeName(a.place),who.length===WHO_ALL.length?'Everyone':who.join(', ')].filter(Boolean).map(esc).join(' · ')}${a.overnight==='Yes'?' · away overnight':''}${a.prep?`<br>${esc(list(a.prep).join(', '))}`:''}</span></span></button>`}
 function sitterGaps(days){const out=[];let start=null,prev=null;
   for(let i=0;i<=days;i++){const d=ymd(addDays(new Date(),i));const both=awayOn(d).length>=2&&dogsAwayOn(d).length<DOGS.length;
     if(both&&!start)start=d; if(!both&&start){out.push([start,prev]);start=null} prev=d}
@@ -656,7 +657,7 @@ function vSearch(){const q=searchQ.trim().toLowerCase();
   all('bill').filter(b=>hit(b.title,b.notes)).forEach(b=>R.push(['Bill',b.title,b.notes||'',`data-action="editBill" data-id="${b.id}"`]));
   all('away').filter(a=>hit(awayName(a),a.note)).forEach(a=>R.push(['Time away',awayName(a)+' away',[rangeTxt(a.from,a.to||a.from),a.note].filter(Boolean).join(', '),`data-action="editAway" data-id="${a.id}"`]));
   all('care').filter(c=>c.note&&hit(c.note)).sort((a,b)=>b.at-a.at).slice(0,10).forEach(c=>R.push([CARE[c.kind]||'Dogs',c.note,new Date(c.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),`data-action="care" data-id="${c.id}"`]));
-  all('activity').filter(a=>hit(a.title,a.place,a.notes,list(a.prep).join(' '))).forEach(a=>R.push(['Plan',a.title,[a.place,a.date&&fmt(a.date)].filter(Boolean).join(', '),`data-action="editPlan" data-id="${a.id}"`]));
+  all('activity').filter(a=>hit(a.title,a.place,placeName(a.place),a.notes,list(a.prep).join(' '))).forEach(a=>R.push(['Plan',a.title,[placeName(a.place),a.date&&fmt(a.date)].filter(Boolean).join(', '),`data-action="editPlan" data-id="${a.id}"`]));
   all('anniv').filter(a=>hit(a.title)).forEach(a=>R.push(['Date',a.title,a.kind||'',`data-action="editDate" data-id="${a.id}"`]));
   all('goal').filter(g=>hit(g.title,g.notes)).forEach(g=>R.push(['Goal',g.title,g.notes||'',`data-action="editGoal" data-id="${g.id}"`]));
   all('recipe').filter(r=>hit(r.title,r.ingredients)).forEach(r=>R.push(['Saved meal',r.title,splitList(r.ingredients).join(', '),`data-action="editRecipe" data-id="${r.id}"`]));
@@ -748,7 +749,7 @@ sheet.addEventListener('click',e=>{if(e.target===sheet)closeForm()});
 function openForm(title,fields,vals,onSave,onDelete){vals=vals||{};
   const one=f=>{const v=vals[f.name]??f.value??'';let input;if(f.type==='hint')return `<p class="hint">${esc(f.text)}</p>`;
     if(f.type==='checks'){const on=list(v);return `<div class="field" data-name="${f.name}"><span>${esc(f.label)}</span><div class="checks">${f.options.map(o=>`<label><input type="checkbox" name="${f.name}" value="${esc(o)}" ${on.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div></div>`}
-    if(f.type==='select')input=`<select name="${f.name}">${f.options.map(o=>`<option value="${esc(o)}" ${String(o)===String(v)?'selected':''}>${esc(o||'—')}</option>`).join('')}</select>`;
+    if(f.type==='select')input=`<select name="${f.name}">${f.options.map(o=>`<option value="${esc(o)}" ${String(o)===String(v)?'selected':''}>${esc((f.labels&&f.labels[o])||o||'—')}</option>`).join('')}</select>`;
     else if(f.type==='textarea')input=`<textarea name="${f.name}" placeholder="${esc(f.ph||'')}">${esc(v)}</textarea>`;
     else input=`<input name="${f.name}" type="${f.type||'text'}" value="${esc(v)}" placeholder="${esc(f.ph||'')}" ${f.type==='number'?`min="${f.min??1}" max="${f.max??28}" inputmode="numeric"`:''}>`;
     return `<label class="field" data-name="${f.name}"><span>${esc(f.label)}</span>${input}</label>`};
@@ -842,7 +843,7 @@ const actions={
     const vals=it?{...it,where:known.includes(it.place)?it.place:'Somewhere else',placeOther:known.includes(it.place)?'':it.place}:{title:'Program',where:'NSA',date:el.dataset.date||today(),start:'17:00',who:PEOPLE.join(','),prep:''};
     openForm(it?'Edit program':'Program',[
       {name:'title',label:'What',required:true,ph:'e.g. Sunday feast, Gaura Pūrṇimā'},
-      {name:'where',label:'Where',type:'select',options:['NSA','RGM','Somewhere else']},
+      {name:'where',label:'Where',type:'select',options:['NSA','RGM','Somewhere else'],labels:{NSA:'New Śrīvāsa Aṅgana (NSA)',RGM:'Rādhā Govinda Mandir (RGM)'}},
       {name:'placeOther',label:'Where else',ph:'Place or address',show:v=>v.where==='Somewhere else'},
       {name:'date',label:'Date',type:'date',required:true},
       {name:'start',label:'Starts (optional, sends a reminder 30 minutes before)',type:'time'},

@@ -274,7 +274,7 @@ export function dueNotifications(items, now, sent, secret) {
     const lead = mins(a.start) - now.min, k = 'p:' + a.id + '_' + d;
     if (lead > PLAN_LEAD_MIN || lead < -10 || sent.has(k)) continue;
     let people = list(a.who).filter(w => PEOPLE.includes(w)); if (!people.length) people = PEOPLE.filter(p => !away.includes(p));
-    out.push({ key: k, people, data: { title: `${a.title} at ${clock(a.start)}`, body: [a.place, list(a.prep).join(', ')].filter(Boolean).join(' · ') || (lead > 0 ? `In ${lead} minutes` : 'Starting now'), tag: k } });
+    out.push({ key: k, people, data: { title: `${a.title} at ${clock(a.start)}`, body: [({ NSA: 'New Śrīvāsa Aṅgana', RGM: 'Rādhā Govinda Mandir' })[a.place] || a.place, list(a.prep).join(', ')].filter(Boolean).join(' · ') || (lead > 0 ? `In ${lead} minutes` : 'Starting now'), tag: k } });
   }
   // Things to prepare: a reminder at 6 PM the evening before.
   const tmr = ymd(new Date(parse(d).getTime() + 864e5));
