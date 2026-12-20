@@ -74,6 +74,7 @@ main,.list{position:relative}[data-swipe]{touch-action:pan-y}
 .kv{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}.kv:last-of-type{border-bottom:0}.kv span:first-child{color:var(--sub);min-width:84px}.kv span:last-child{flex:1;white-space:pre-wrap}
 .avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
 .hero{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin:4px 0 6px;background:var(--line)}
+.cal.week{padding-bottom:6px;margin-bottom:4px}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 .addslots{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.addslots:empty{display:none}.addslots button{border:1px dashed var(--line);background:none;color:var(--green);border-radius:99px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .quick{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
@@ -432,7 +433,8 @@ function todoRow(t){const late=t.due&&t.due<today()&&!t.done;
   <span class="grow" data-action="editTodo" data-id="${t.id}"><span class="t">${esc(t.text)}</span>${t.due?`<span class="sub" style="${late?'color:var(--coral)':''}">${late?'Overdue · ':''}${fmt(t.due)}${t.time?' at '+fmtClock(t.time):''}</span>`:''}</span>
   ${!t.who||t.who==='Either'?'':`<span class="who">${esc(t.who)}</span>`}</div>`}
 
-function vToday(){const d=today(),away=awayOn(d);let h=(document.body.classList.contains('zen')?`<p class="hello">${S.me?'Aloha, '+esc(S.me):'Aloha'}</p>`:'')+`<div class="dateline"><p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><button class="link" style="color:var(--green);font-weight:600" data-action="tab" data-tab="away">Calendar</button></div>`;
+function vToday(){const d=today(),away=awayOn(d);let h=(document.body.classList.contains('zen')?`<p class="hello">${S.me?'Aloha, '+esc(S.me):'Aloha'}</p>`:'')+`<div class="dateline"><p class="date">${parse(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><button class="link" style="color:var(--green);font-weight:600" data-action="calView">${calView==='month'?'Week':'Month'}</button></div>`+calGrid();
+  if(calSel&&calSel!==d)return h+dayAgenda(calSel)+`<button class="link" style="color:var(--green)" data-action="calDay" data-v="${d}">Back to today</button>`;
   if(!S.me)h+=`<div class="card warn">Tell the app who you are in <a data-action="tab" data-tab="settings">Settings</a>, so check-offs show your name.</div>`;
   h+=careCard();
   const dAway=dogsAwayOn(d),dogsGone=dAway.length===DOGS.length;
@@ -470,6 +472,7 @@ function vToday(){const d=today(),away=awayOn(d);let h=(document.body.classList.
   const dts=all('anniv').map(a=>({a,d:nextDate(a)})).filter(x=>x.d&&daysTo(x.d)<=Math.max(0,Number(x.a.remind)||0)).sort((a,b)=>a.d.localeCompare(b.d));
   const vxs=vaxDue().filter(v=>daysTo(v.due)<=14);
   if(dts.length||vxs.length)h+=section('Coming up',dts.map(x=>datRow(x.a,x.d)).join('')+vxs.map(v=>vaxRow(v)).join(''));
+  h+=upcomingTail();
   return h}
 
 function vMeals(){const ws=ymd(weekStart);
@@ -545,14 +548,32 @@ function billOn(b,d){return repeatsOn(b,d)&&!(b.freq==='Monthly'&&b.start&&d<b.s
 function dayItems(d){return {fast:fastOn(d),brk:brkOn(d),away:awayItems(d).filter(a=>!homeBy(a,d)),plans:plansOn(d),
   todos:all('todo').filter(t=>!t.done&&t.due===d).sort(byDue),bills:all('bill').filter(b=>billOn(b,d)),
   dates:all('anniv').filter(a=>annivOn(a,d)),vax:all('vax').filter(v=>v.due===d)}}
-function calGrid(){const y=calMonth.getFullYear(),mo=calMonth.getMonth(),first=new Date(y,mo,1),start=addDays(first,-first.getDay()),t=today(),sel=calSel||t;
+function calCell(dt,mo,t,sel){const d=ymd(dt),it=dayItems(d),inM=mo<0||dt.getMonth()===mo;
+  const dots=[it.plans.length||it.away.length?'p':'',it.todos.length||it.vax.length||it.bills.some(b=>b.autopay!=='Yes'&&!get(paidId(b,d)))?'d':'',it.dates.length?'a':''].filter(Boolean);
+  return `<button class="cal-d ${inM?'':'out'} ${d===t?'today':''} ${d===sel?'sel':''} ${it.fast?'fast':''}" data-action="calDay" data-v="${d}" aria-label="${fmt(d)}"><span class="n">${dt.getDate()}</span><span class="dots">${dots.map(x=>`<i class="${x}"></i>`).join('')}</span></button>`}
+function upcomingTail(){const d0=today();let h='';
+  const gaps=sitterGaps(45);
+  if(gaps.length)h+=`<div class="card alert"><b>Sitter needed for Nani & Chully</b><span class="sub">${gaps.map(g=>rangeTxt(g[0],g[1])).join(' · ')}</span></div>`;
+  let days='';
+  for(let i=1;i<14;i++){const d=ymd(addDays(new Date(),i));
+    const ps=plansOn(d,planFilter);
+    const aw=all('away').filter(a=>a.from<=d&&d<=(a.to||a.from)&&!homeBy(a,d));
+    if(!ps.length&&!aw.length)continue;
+    days+=`<h2>${i===1?'Tomorrow':fmt(d)}</h2><div class="list">`+
+      aw.map(a=>`<button class="row" data-action="editAway" data-id="${a.id}"><span class="tag">Away</span><span class="grow"><b>${esc(awayName(a))} away</b>${a.note?`<span class="sub">${esc(a.note)}</span>`:''}</span></button>`).join('')+
+      ps.map(a=>planRow(a,d)).join('')+`</div>`}
+  h+=`<details class="fold" ${showWeeks?'open':''} data-fold="weeks"><summary>Next two weeks</summary><div>${days||'<p class="empty">Nothing planned.</p>'}</div></details>`;
+  const rep=all('activity').filter(a=>a.repeat&&a.repeat!=='Once'&&(!a.until||a.until>=d0));
+  if(rep.length)h+=`<details class="fold" data-fold="rep" ${showRep?'open':''}><summary>Repeating plans (${rep.length})</summary><div class="list" style="margin-top:6px">${rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join('')}</div></details>`;
+  return h}
+function calGrid(){const t=today(),sel=calSel||t;
+  if(calView!=='month'){const sd=parse(sel),start=addDays(sd,-sd.getDay());let h=`<div class="cal week"><div class="cal-h">${['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-g">`;
+    for(let i=0;i<7;i++)h+=calCell(addDays(start,i),-1,t,sel);return h+`</div></div>`}
+  const y=calMonth.getFullYear(),mo=calMonth.getMonth(),first=new Date(y,mo,1),start=addDays(first,-first.getDay());
   let h=`<div class="weeknav"><button data-action="calM" data-n="-1" aria-label="Previous month">Previous</button><b>${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button data-action="calM" data-n="1" aria-label="Next month">Next</button></div>`;
   if(y!==new Date().getFullYear()||mo!==new Date().getMonth())h+=`<button class="link" style="color:var(--green);margin:-4px 0 4px" data-action="calDay" data-v="${t}">Back to today</button>`;
   h+=`<div class="cal"><div class="cal-h">${['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-g">`;
-  for(let i=0;i<42;i++){const dt=addDays(start,i),d=ymd(dt),it=dayItems(d),inM=dt.getMonth()===mo;
-    if(i>=35&&!inM&&dt.getDay()===0)break;
-    const dots=[it.plans.length||it.away.length?'p':'',it.todos.length||it.vax.length||it.bills.some(b=>b.autopay!=='Yes'&&!get(paidId(b,d)))?'d':'',it.dates.length?'a':''].filter(Boolean);
-    h+=`<button class="cal-d ${inM?'':'out'} ${d===t?'today':''} ${d===sel?'sel':''} ${it.fast?'fast':''}" data-action="calDay" data-v="${d}" aria-label="${fmt(d)}"><span class="n">${dt.getDate()}</span><span class="dots">${dots.map(x=>`<i class="${x}"></i>`).join('')}</span></button>`}
+  for(let i=0;i<42;i++){const dt=addDays(start,i);if(i>=35&&dt.getMonth()!==mo&&dt.getDay()===0)break;h+=calCell(dt,mo,t,sel)}
   h+=`</div><p class="cal-key"><span><i class="p"></i>Plans, time away</span><span><i class="d"></i>Due</span><span><i class="a"></i>Dates</span><span class="fastkey">Ekādaśī</span></p></div>`;
   return h}
 function dayAgenda(d){const it=dayItems(d);let rows='';
@@ -581,7 +602,7 @@ function vAway(){const d0=today(),sel=calSel||d0;
   if(rep.length)h+=`<details class="fold" data-fold="rep" ${showRep?'open':''}><summary>Repeating plans (${rep.length})</summary><div class="list" style="margin-top:6px">${rep.sort((a,b)=>String(a.title).localeCompare(b.title)).map(a=>`<button class="row" data-action="editPlan" data-id="${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="sub">${esc(a.repeat==='Monthly'?'Monthly':a.repeat+' on '+(list(a.weekdays).map(w=>w.slice(0,3)).join(', ')||WEEKDAYS[parse(a.date).getDay()].slice(0,3)))}${a.start?' · '+fmtClock(a.start):''}${a.until?' · until '+fmt(a.until):''}</span></span></button>`).join('')}</div></details>`;
   return h}
 
-let showWeeks=false,showDoneRt=false,petSel='Nani',homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
+let calView='week',showWeeks=false,showDoneRt=false,petSel='Nani',homeSec='To-dos',showDogRt=false,showRep=false,editSync=false,calMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),calSel=null;
 function msgRow(m){return `<div class="row ${m.done?'done':''}" ${m.done?'':`data-swipe="msg" data-id="${m.id}"`}><input type="checkbox" data-change="msgcheck" data-id="${m.id}" ${m.done?'checked':''}>
   <span class="grow" data-action="editMsg" data-id="${m.id}"><span class="t">${esc(m.text)}</span><span class="sub">From ${esc(m.from||'someone')}${m.to&&m.to!=='Both'?' to '+esc(m.to):''}, ${new Date(m.at).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})}</span></span></div>`}
 function billRow(b,due){const n=due?daysTo(due):99;
@@ -717,7 +738,7 @@ function closeForm(fromPop){if(sheet.hidden)return;
   sheet.hidden=true;form.innerHTML='';if(formHist&&!fromPop){ownBack++;history.back()}formHist=false}
 // Calendar, Settings and Search open over the tab you came from; the phone's back button returns to it.
 const OVERLAY=['away','settings','search','pet'];let ovHist=false,baseTab='today';
-function goTab(t){if(!TITLES[t])return;const toO=OVERLAY.includes(t);
+function goTab(t){if(t==='away'){t='today';calSel=calSel||today()}if(!TITLES[t])return;const toO=OVERLAY.includes(t);
   if(toO&&!ovHist){if(!OVERLAY.includes(tab))baseTab=tab;history.pushState({ov:1},'');ovHist=true}
   else if(!toO&&ovHist){ovHist=false;ownBack++;history.back()}
   tab=t;closeForm();render();scrollTo(0,0);if(!calm.matches)main.animate({opacity:[0,1]},{duration:160,easing:'ease-out'})}
@@ -853,11 +874,13 @@ const actions={
   pfilter:el=>{planFilter=el.dataset.v;render()},
   homeSec:el=>{homeSec=el.dataset.v;render()},
   dogRt:()=>{showDogRt=!showDogRt;render()},
+  calView:()=>{const c=document.querySelector('main .cal'),h0=c?c.offsetHeight:0;calView=calView==='month'?'week':'month';if(calView==='month'){const x=parse(calSel||today());calMonth=new Date(x.getFullYear(),x.getMonth(),1)}render();
+    const c2=document.querySelector('main .cal');if(c&&c2&&!calm.matches){const h1=c2.offsetHeight;c2.style.overflow='hidden';c2.animate({height:[h0+'px',h1+'px']},{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>c2.style.overflow=''}},
   unskip:el=>{del(el.dataset.lid);toast('Back on the list')},
   openDog:el=>{petSel=el.dataset.v;goTab('pet')},
   doneRt:()=>{showDoneRt=!showDoneRt;render()},
   calM:el=>{calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.n),1);render()},
-  calDay:el=>{const d=el.dataset.v;calSel=calSel===d&&d!==today()?today():d;const x=parse(calSel);if(x.getMonth()!==calMonth.getMonth()||x.getFullYear()!==calMonth.getFullYear())calMonth=new Date(x.getFullYear(),x.getMonth(),1);render()},
+  calDay:el=>{if(!calm.matches)setTimeout(()=>{const m=document.querySelector('main .cal');let n=m&&m.nextElementSibling;while(n){n.animate({opacity:[0,1]},{duration:200,easing:'ease-out'});n=n.nextElementSibling}},0);const d=el.dataset.v;calSel=calSel===d&&d!==today()?today():d;const x=parse(calSel);if(x.getMonth()!==calMonth.getMonth()||x.getFullYear()!==calMonth.getFullYear())calMonth=new Date(x.getFullYear(),x.getMonth(),1);render()},
   newTodo:el=>openForm('New to-do',[{type:'hint',text:'A one-off job. For something that repeats, add a routine instead.'},{name:'text',label:'To-do',required:true},{name:'who',label:'Who',type:'select',options:['Either',...PEOPLE],value:S.me||'Either'},{name:'due',label:'Due',type:'date',value:el.dataset.date||today()},{name:'time',label:'Time (optional, sends a reminder)',type:'time'}],{},
     v=>put({id:uid(),type:'todo',text:v.text.trim(),who:v.who,due:v.due||(v.time?today():''),time:v.time||'',done:false,createdAt:Date.now(),by:S.me})),
   editSync:()=>{editSync=!editSync;render()},
@@ -1013,7 +1036,7 @@ setInterval(()=>{if(document.visibilityState!=='visible')return;sync();if(today(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();sync();loadPJ()}});
 addEventListener('online',()=>sync());
 
-{const h=location.hash.slice(1);if(h==='routines'){tab='todos';homeSec='Routines'}else if(TITLES[h]&&h!=='search'){if(OVERLAY.includes(h)){history.replaceState(null,'',location.pathname);history.pushState({ov:1},'');ovHist=true}tab=h}}
+{const h=location.hash.slice(1);if(h==='routines'){tab='todos';homeSec='Routines'}else if(h==='away'){tab='today'}else if(TITLES[h]&&h!=='search'){if(OVERLAY.includes(h)){history.replaceState(null,'',location.pathname);history.pushState({ov:1},'');ovHist=true}tab=h}}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const g=e.data&&e.data.go;if(g==='routines'){homeSec='Routines';goTab('todos')}else if(g&&TITLES[g])goTab(g)});
 maybeSeed();cleanup();render();sync();loadPJ();
 if('serviceWorker' in navigator&&location.protocol==='https:'){
